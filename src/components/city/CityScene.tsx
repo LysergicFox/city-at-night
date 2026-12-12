@@ -18,6 +18,7 @@ import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { QualityTier } from '../../lib/quality';
 import { hash, windowTexture } from './textures';
 import { DenseCity } from './density';
+import { Sky, type SkyTime } from './sky';
 import { Label } from './Label';
 import { JapaneseBuilding } from './JapaneseBuilding';
 import { NightMarket } from './NightMarket';
@@ -61,6 +62,7 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
   const fxState = useMemo(() => ({ on: fx, high }), [fx, high]);
   // What the camera looks at; depth of field focuses on it.
   const lookTarget = useMemo(() => new THREE.Vector3(), []);
+  const skyTime = useMemo<SkyTime>(() => ({ night: 0.75 }), []);
   const dof = useRef<DepthOfFieldEffect>(null);
   const path = route.split('#')[0];
   const inside = !!INTERIORS[path];
@@ -137,7 +139,8 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
         })}
         <NightMarket layout={layout} sign={japanese.sign} />
 
-        <CameraRig layout={layout} route={route} look={lookTarget} fx={fx} />
+        <CameraRig layout={layout} route={route} look={lookTarget} fx={fx} skyTime={skyTime} />
+        {fx && <Sky time={skyTime} />}
         <ReadySignal onReady={onReady} />
         <FocusFollow dof={dof} target={lookTarget} />
 
@@ -200,7 +203,20 @@ function scrollProgress(): number {
   return max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
 }
 
-function CameraRig({ layout, route, look: lookTarget, fx }: { layout: CityLayout; route: string; look: THREE.Vector3; fx: boolean }) {
+function CameraRig({
+  layout,
+  route,
+  look: lookTarget,
+  fx,
+  skyTime,
+}: {
+  layout: CityLayout;
+  route: string;
+  look: THREE.Vector3;
+  fx: boolean;
+  /** Shared with the sky: 0 = dusk, 1 = late night. */
+  skyTime: SkyTime;
+}) {
   const { camera, scene, size } = useThree();
   const look = useRef(lookTarget);
   const haze = useMemo(() => new THREE.Color(), []);
@@ -283,6 +299,7 @@ function CameraRig({ layout, route, look: lookTarget, fx }: { layout: CityLayout
     cam.fov = THREE.MathUtils.lerp(cam.fov, fov, k);
     cam.updateProjectionMatrix();
 
+    skyTime.night += (night - skyTime.night) * k;
     sky.copy(DUSK).lerp(NIGHT, night);
     if (scene.background instanceof THREE.Color) scene.background.lerp(sky, k);
     if (scene.fog) {
