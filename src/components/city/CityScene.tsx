@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, MeshReflectorMaterial } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
@@ -32,8 +32,18 @@ export default function CityScene({ layout, route, tier }: Props) {
   // React root when the event system connects after mount.
   const labelLayer = useRef<HTMLDivElement>(null!);
   const overview = !route.split('#')[0];
+  // Hidden until the first frames have rendered (shaders compiled, textures
+  // uploaded), then faded in over the sky backdrop instead of flashing black.
+  const [ready, setReady] = useState(false);
   return (
-    <div style={{ position: 'absolute', inset: 0 }}>
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        opacity: ready ? 1 : 0,
+        transition: 'opacity 1.2s ease',
+      }}
+    >
     <Canvas
       dpr={high ? [1, 2] : [1, 1.5]}
       gl={{ antialias: high, powerPreference: 'high-performance' }}
@@ -55,6 +65,7 @@ export default function CityScene({ layout, route, tier }: Props) {
       ))}
 
       <CameraRig layout={layout} route={route} />
+      <ReadySignal onReady={() => setReady(true)} />
 
       <EffectComposer multisampling={high ? 4 : 0}>
         <Bloom mipmapBlur intensity={high ? 1.3 : 0.9} luminanceThreshold={0.55} />
@@ -63,6 +74,19 @@ export default function CityScene({ layout, route, tier }: Props) {
     <div ref={labelLayer} className="city-labels" />
     </div>
   );
+}
+
+/** Calls onReady once a few frames have actually been drawn. */
+function ReadySignal({ onReady }: { onReady: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => {
+    if (frames.current < 0) return;
+    if (++frames.current >= 3) {
+      frames.current = -1;
+      onReady();
+    }
+  });
+  return null;
 }
 
 /* ---------------------------------------------------------------- camera */
