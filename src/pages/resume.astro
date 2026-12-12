@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCollection, render } from 'astro:content';
+import { site } from '../data/site';
+import { url } from '../lib/url';
+
+const jobs = (await getCollection('jobs')).sort((a, b) => a.data.order - b.data.order);
+const rendered = await Promise.all(jobs.map(async (j) => ({ job: j, ...(await render(j)) })));
+---
+
+<Base title="Resume" description={`Work history of ${site.name}`}>
+  <h1>Main Street</h1>
+  <p>Scroll to walk the street. Dusk is where it started; late night is now.</p>
+  {site.resumePdf && <p><a href={url(site.resumePdf)} download>Download the PDF</a></p>}
+
+  {
+    rendered.map(({ job, Content }) => (
+      <article id={job.id} class="job">
+        <h2>{job.data.role}</h2>
+        <p class="meta">
+          {job.data.org} · {job.data.start} – {job.data.end}
+          {job.data.draft && <em> (placeholder)</em>}
+        </p>
+        <p>{job.data.summary}</p>
+        <Content />
+        {job.data.skills.length > 0 && (
+          <ul class="tag-list">
+            {job.data.skills.map((s) => (
+              <li>{s}</li>
+            ))}
+          </ul>
+        )}
+      </article>
+    ))
+  }
+
+  <p><a href={url('contact')}>End of the street: the payphone →</a></p>
+</Base>
+
+<style>
+  .job {
+    min-height: 70vh;
+    padding-top: 2rem;
+  }
+  .meta {
+    color: var(--muted);
+  }
+</style>

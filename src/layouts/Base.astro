@@ -1,0 +1,74 @@
+---
+/**
+ * Every route renders as a real static HTML page (layer 1). The 2D map (layer 2)
+ * shows with JS off or on low-tier devices. The 3D city (layer 3) is a single
+ * persistent island that survives navigation via Astro's ClientRouter.
+ */
+import { ClientRouter } from 'astro:transitions';
+import Hud from '../components/Hud.astro';
+import CityMap from '../components/CityMap.astro';
+import CityStage from '../components/city/CityStage';
+import { loadCity } from '../lib/city';
+import { routeOf } from '../lib/url';
+import { site } from '../data/site';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Show the 2D map at the top of the page in the low tier (default true). */
+  showMap?: boolean;
+}
+const { title, description = `${site.name}: ${site.role}`, showMap = true } = Astro.props;
+const layout = await loadCity();
+const current = routeOf(Astro.url.pathname);
+const fullTitle = title ? `${title} · ${site.name}` : site.name;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <ClientRouter />
+    <script is:inline>
+      // Mark JS as available and restore the quality tier after each page swap
+      // (ClientRouter replaces <html> attributes on navigation).
+      (function () {
+        var apply = function () {
+          document.documentElement.dataset.js = '1';
+          if (window.__cityTier) document.documentElement.dataset.quality = window.__cityTier;
+        };
+        apply();
+        if (!window.__cityHooked) {
+          window.__cityHooked = true;
+          document.addEventListener('astro:after-swap', apply);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="stage" transition:persist="city-stage">
+      <CityStage client:only="react" layout={layout} />
+    </div>
+
+    <Hud />
+
+    {
+      showMap && (
+        <div class="map-layer">
+          <CityMap layout={layout} current={current} />
+        </div>
+      )
+    }
+
+    <main class="panel" transition:animate="fade">
+      <slot />
+    </main>
+  </body>
+</html>

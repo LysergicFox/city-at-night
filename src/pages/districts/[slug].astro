@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { districts } from '../../data/districts';
+import { url } from '../../lib/url';
+
+export function getStaticPaths() {
+  return districts
+    .filter((d) => d.slug !== 'downtown')
+    .map((district) => ({ params: { slug: district.slug }, props: { district } }));
+}
+
+const { district } = Astro.props;
+const projects = (await getCollection('projects', (p) => p.data.district === district.slug)).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+---
+
+<Base title={district.name} description={district.tagline}>
+  <p><a href={url()}>← Back to the city</a></p>
+  <h1 style={`color:${district.neon}`}>{district.name}</h1>
+  <p>{district.tagline}</p>
+  <ul>
+    {
+      projects.map((p) => (
+        <li>
+          <a href={url(`projects/${p.id}`)}>{p.data.title}</a>: {p.data.tagline}
+        </li>
+      ))
+    }
+  </ul>
+</Base>

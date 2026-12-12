@@ -1,0 +1,79 @@
+---
+/** Always-on HUD (docs/DESIGN.md §7): identity, contact links, resume. Works in every layer. */
+import { site } from '../data/site';
+import { url } from '../lib/url';
+---
+
+<header class="hud">
+  <a class="hud-id" href={url()}>
+    <span class="hud-name">{site.name}</span>
+    <span class="hud-role">{site.role}</span>
+  </a>
+  <nav aria-label="Primary">
+    <ul>
+      <li><a href={url('resume')}>Resume</a></li>
+      {site.resumePdf && <li><a href={url(site.resumePdf)} download>PDF</a></li>}
+      {
+        site.links.map((l) => (
+          <li>
+            <a href={l.href} rel="me noopener" target={l.href.startsWith('mailto:') ? undefined : '_blank'}>
+              {l.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</header>
+
+<style>
+  .hud {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+    background: linear-gradient(#07060dee, #07060d99);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid #ffffff14;
+  }
+  .hud-id {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: inherit;
+  }
+  .hud-name {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--neon-gold);
+    text-shadow: 0 0 10px #ffc85799;
+  }
+  .hud-role {
+    font-size: 0.8rem;
+    opacity: 0.7;
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  nav a {
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.9rem;
+  }
+  nav a:hover,
+  nav a:focus-visible {
+    color: var(--neon-gold);
+  }
+</style>

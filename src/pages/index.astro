@@ -1,0 +1,45 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { districts, districtBySlug } from '../data/districts';
+import { site } from '../data/site';
+import { url } from '../lib/url';
+
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+---
+
+<Base>
+  <h1>{site.name}</h1>
+  <p>{site.role}</p>
+  <p>
+    Welcome to the city. Main street is my work history. Walk it from dusk to late night on
+    the <a href={url('resume')}>resume</a>. The side streets hold my projects.
+  </p>
+
+  <h2>Districts</h2>
+  <ul>
+    {
+      districts
+        .filter((d) => d.slug !== 'downtown')
+        .map((d) => (
+          <li>
+            <a href={url(`districts/${d.slug}`)} style={`color:${d.neon}`}>{d.name}</a>: {d.tagline}
+          </li>
+        ))
+    }
+  </ul>
+
+  <h2>Projects</h2>
+  <ul>
+    {
+      projects.map((p) => (
+        <li>
+          <a href={url(`projects/${p.id}`)} style={`color:${districtBySlug[p.data.district].neon}`}>
+            {p.data.title}
+          </a>
+          : {p.data.tagline}
+        </li>
+      ))
+    }
+  </ul>
+</Base>

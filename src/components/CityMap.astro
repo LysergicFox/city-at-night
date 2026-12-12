@@ -1,0 +1,159 @@
+---
+/**
+ * Layer 2 (docs/DESIGN.md §8): a static isometric SVG of the city. Works with JS
+ * off and on low-tier devices. Rendered from the same layout as the 3D city.
+ */
+import type { CityLayout, Block } from '../data/layout';
+import { url } from '../lib/url';
+
+interface Props {
+  layout: CityLayout;
+  /** Site-relative route of the current page, used to highlight its block. */
+  current?: string;
+}
+const { layout, current = '' } = Astro.props;
+
+const S = 9; // px per world unit
+const COS = Math.cos(Math.PI / 6);
+const SIN = Math.sin(Math.PI / 6);
+const iso = (x: number, z: number, y = 0) => ({
+  x: (x - z) * COS * S,
+  y: (x + z) * SIN * S - y * S,
+});
+const pts = (ps: { x: number; y: number }[]) => ps.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+// Project each block into three visible faces. A map-scale height keeps tall
+// buildings from hiding the ones behind them.
+const faces = (b: Block) => {
+  const h = b.kind === 'payphone' ? 1.5 : Math.min(b.h, 6) * 0.6;
+  const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2;
+  const z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
+  return {
+    top: pts([iso(x0, z0, h), iso(x1, z0, h), iso(x1, z1, h), iso(x0, z1, h)]),
+    left: pts([iso(x0, z1, 0), iso(x1, z1, 0), iso(x1, z1, h), iso(x0, z1, h)]),
+    right: pts([iso(x1, z0, 0), iso(x1, z1, 0), iso(x1, z1, h), iso(x1, z0, h)]),
+    label: iso(b.x, b.z, h + 1.2),
+  };
+};
+
+const blocks = [...layout.blocks].sort((a, b) => a.x + a.z - (b.x + b.z));
+const street = pts([
+  iso(layout.mainStreet.x0, -1.6),
+  iso(layout.mainStreet.x1, -1.6),
+  iso(layout.mainStreet.x1, 1.6),
+  iso(layout.mainStreet.x0, 1.6),
+]);
+
+// Bounds for the viewBox.
+const all = layout.blocks.flatMap((b) => [iso(b.x - b.w, b.z - b.d, 8), iso(b.x + b.w, b.z + b.d, 0)]);
+all.push(...layout.districts.map((d) => iso(d.x, d.z, 0)));
+const minX = Math.min(...all.map((p) => p.x)) - 80;
+const maxX = Math.max(...all.map((p) => p.x)) + 80;
+const minY = Math.min(...all.map((p) => p.y)) - 40;
+const maxY = Math.max(...all.map((p) => p.y)) + 40;
+const pathOnly = current.split('#')[0];
+---
+
+<figure class="city-map" aria-labelledby="city-map-caption">
+  <svg
+    viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
+    role="img"
+    aria-labelledby="city-map-caption"
+  >
+    <defs>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="2.5" result="b" />
+        <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+      </filter>
+    </defs>
+
+    <polygon points={street} class="street" />
+
+    {
+      layout.districts
+        .filter((d) => d.slug !== 'downtown')
+        .map((d) => {
+          // Straight below the district on screen (+x and +z move down equally).
+          const p = iso(d.x + 5, d.z + 5);
+          return (
+            <a href={url(`districts/${d.slug}`)}>
+              <text x={p.x} y={p.y} class="district" fill={d.neon} filter="url(#glow)">
+                {d.name}
+              </text>
+            </a>
+          );
+        })
+    }
+
+    {
+      blocks.map((b) => {
+        const f = faces(b);
+        const active = b.route.split('#')[0] === pathOnly;
+        return (
+          <a href={url(b.route)} class:list={['block', { draft: b.draft, active }]}>
+            <title>{`${b.label}: ${b.sublabel}`}</title>
+            <polygon points={f.left} class="face-left" />
+            <polygon points={f.right} class="face-right" />
+            <polygon points={f.top} class="face-top" stroke={b.neon} />
+            <text x={f.label.x} y={f.label.y} class="label" fill={b.neon}>
+              {b.label}
+            </text>
+          </a>
+        );
+      })
+    }
+  </svg>
+  <figcaption id="city-map-caption" class="visually-hidden">
+    Map of the city: main street holds the work history; side districts hold app, game and security projects.
+  </figcaption>
+</figure>
+
+<style>
+  .city-map {
+    margin: 0;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    max-height: 70vh;
+    display: block;
+    font-family: var(--font-display);
+  }
+  .street {
+    fill: #1a1430;
+    stroke: #ffc85755;
+    stroke-width: 1;
+  }
+  .district {
+    font-size: 15px;
+    letter-spacing: 0.12em;
+    text-anchor: middle;
+    text-transform: uppercase;
+  }
+  .face-top {
+    fill: #241c3d;
+    stroke-width: 1.5;
+  }
+  .face-left {
+    fill: #130f22;
+  }
+  .face-right {
+    fill: #1b1530;
+  }
+  .label {
+    font-size: 11px;
+    text-anchor: middle;
+    paint-order: stroke;
+    stroke: #07060d;
+    stroke-width: 3px;
+  }
+  .block:hover .face-top,
+  .block:focus-visible .face-top,
+  .block.active .face-top {
+    fill: #3a2e60;
+    filter: url(#glow);
+  }
+  .block.draft {
+    opacity: 0.45;
+  }
+</style>

@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site';
+import { url } from '../lib/url';
+---
+
+<Base title="Contact" description={`Get in touch with ${site.name}`}>
+  <h1>☎ The Payphone</h1>
+  <p>End of main street. Leave a message:</p>
+  <ul>
+    {
+      site.links.map((l) => (
+        <li>
+          <a href={l.href} rel="me noopener">{l.label}</a>
+        </li>
+      ))
+    }
+    {site.resumePdf && <li><a href={url(site.resumePdf)} download>Resume (PDF)</a></li>}
+  </ul>
+</Base>

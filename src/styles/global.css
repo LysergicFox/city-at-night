@@ -1,0 +1,162 @@
+/* Placeholder identity (docs/DESIGN.md §5): swap in the signature typeface and final palette. */
+:root {
+  --bg: #07060d;
+  --text: #e9e6f5;
+  --muted: #a39cbf;
+  --neon-gold: #ffc857;
+  --neon-blue: #3d8bff;
+  --neon-pink: #ff3ea5;
+  --neon-green: #39ff88;
+  --font-display: 'Orbitron', 'Eurostile', 'Bank Gothic', ui-sans-serif, system-ui, sans-serif;
+  --font-body: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.6;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+a {
+  color: var(--neon-blue);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- rendering layers ---------- */
+
+/* Layer 3: the 3D stage, fixed behind the content. Only shown for 3D tiers. */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: none;
+}
+html[data-quality='high'] .stage,
+html[data-quality='medium'] .stage {
+  display: block;
+}
+
+/* Layer 2: the 2D map. Shown with JS off, or on the low tier. */
+.map-layer {
+  display: none;
+  padding: 1rem;
+}
+html:not([data-js]) .map-layer,
+html[data-quality='low'] .map-layer {
+  display: block;
+}
+
+/* Layer 1: page content. A plain readable column by default... */
+.panel {
+  position: relative;
+  z-index: 1;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+}
+
+/* ...and a holographic panel floating over the city when 3D is active. */
+html[data-quality='high'] .panel,
+html[data-quality='medium'] .panel {
+  margin: 1.5rem 1.5rem 40vh auto;
+  max-width: 26rem;
+  background: #0c0a18cc;
+  border: 1px solid #ffffff1f;
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 40px #3d8bff22;
+}
+
+@media (max-width: 700px) {
+  html[data-quality='high'] .panel,
+  html[data-quality='medium'] .panel {
+    margin: 55vh 0.75rem 2rem;
+    max-width: none;
+  }
+}
+
+/* Overview labels rendered by the 3D city (drei <Html>), portalled into this layer. */
+.city-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.city-label {
+  pointer-events: auto;
+  transition: opacity 0.4s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.2rem 0.5rem;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--neon);
+  background: #07060dcc;
+  border: 1px solid var(--neon);
+  border-radius: 4px;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--neon) 50%, transparent);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  transform: translateY(-50%);
+}
+.city-label.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.city-label span {
+  font-family: var(--font-body);
+  font-size: 0.65rem;
+  color: var(--muted);
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+}
+.tag-list li {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #ffffff2a;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
