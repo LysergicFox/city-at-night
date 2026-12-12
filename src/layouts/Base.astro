@@ -51,6 +51,29 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
         if (!window.__cityHooked) {
           window.__cityHooked = true;
           document.addEventListener('astro:after-swap', apply);
+
+          // Right after a deploy, a cached copy of this page can point at
+          // script chunks the deploy replaced. Reload once to get the new
+          // page (a reload revalidates the HTML); if it still fails, stay on
+          // the HTML-only layer. CityStage clears the flag once it mounts.
+          var reloadOnce = function () {
+            try {
+              if (sessionStorage.getItem('city-reloaded') === location.pathname) return false;
+              sessionStorage.setItem('city-reloaded', location.pathname);
+            } catch (e) {
+              return false;
+            }
+            location.reload();
+            return true;
+          };
+          // The 3D island's own module failed (Astro has already retried once).
+          document.addEventListener('astro:hydration-error', function (e) {
+            if (reloadOnce()) e.preventDefault();
+          });
+          // A lazily loaded chunk (the 3D scene) failed.
+          window.addEventListener('vite:preloadError', function () {
+            reloadOnce();
+          });
         }
       })();
     </script>

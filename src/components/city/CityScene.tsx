@@ -74,6 +74,13 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
   // Hidden until the first frames have rendered (shaders compiled, textures
   // uploaded), then faded in over the sky backdrop instead of flashing black.
   const [ready, setReady] = useState(false);
+  const onReady = () => {
+    setReady(true);
+    // Rendered fine: re-arm the one-time stale-deploy reload (Base.astro).
+    try {
+      sessionStorage.removeItem('city-reloaded');
+    } catch {}
+  };
   return (
     <div
       style={{
@@ -131,7 +138,7 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
         <NightMarket layout={layout} sign={japanese.sign} />
 
         <CameraRig layout={layout} route={route} look={lookTarget} fx={fx} />
-        <ReadySignal onReady={() => setReady(true)} />
+        <ReadySignal onReady={onReady} />
         <FocusFollow dof={dof} target={lookTarget} />
 
         {/* Effects that aren't enabled render as empty fragments (the composer needs elements). */}
