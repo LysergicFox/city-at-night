@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import type { Block, CityLayout } from '../../data/layout';
 import { JA_SANS, textTexture } from './textures';
+import { FxOnly, LightPool } from './fx';
 
 /**
  * Night market set dressing (docs/DESIGN.md §3): shuttered stalls for future
@@ -66,10 +67,17 @@ function LanternString({ from, to }: { from: [number, number]; to: [number, numb
         const z = THREE.MathUtils.lerp(from[1], to[1], f);
         const y = top - 0.15 - sag * 4 * f * (1 - f);
         return (
-          <mesh key={i} position={[x, y, z]} scale={[0.1, 0.14, 0.1]}>
-            <sphereGeometry args={[1, 10, 8]} />
-            <meshBasicMaterial color={i % 2 ? WARM : NEON} toneMapped={false} />
-          </mesh>
+          <group key={i}>
+            <mesh position={[x, y, z]} scale={[0.1, 0.14, 0.1]}>
+              <sphereGeometry args={[1, 10, 8]} />
+              <meshBasicMaterial color={i % 2 ? WARM : NEON} toneMapped={false} />
+            </mesh>
+            {i % 5 === 2 && (
+              <FxOnly>
+                <LightPool position={[x, 0.02, z]} size={3.2} color={WARM} opacity={0.1} />
+              </FxOnly>
+            )}
+          </group>
         );
       })}
     </group>
@@ -152,6 +160,9 @@ function FoodCart({ position }: { position: [number, number, number] }) {
         <meshBasicMaterial color={NEON} toneMapped={false} />
       </mesh>
       <pointLight position={[0, 1.5, 0.8]} color={WARM} intensity={6} distance={5} decay={2} />
+      <FxOnly>
+        <LightPool position={[0, 0.02, 0.7]} size={3.4} color={WARM} opacity={0.45} />
+      </FxOnly>
     </group>
   );
 }
@@ -171,6 +182,9 @@ function VendingMachine({ position, color }: { position: [number, number, number
         <planeGeometry args={[0.5, 0.12]} />
         <meshBasicMaterial color="#20242c" />
       </mesh>
+      <FxOnly>
+        <LightPool position={[0, 0.02, 0.9]} size={1.8} scale={[0.8, 1]} color={color} opacity={0.5} />
+      </FxOnly>
     </group>
   );
 }

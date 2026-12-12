@@ -8,6 +8,7 @@ import { JA_SANS, JA_SERIF, mulberry32, textTexture } from './textures';
 import { Label } from './Label';
 import { Prop } from './Prop';
 import { CherryTree, Chochin, KumikoWall, NeonCloud, Poster } from './JapaneseDecor';
+import { FxOnly, LightBeam, LightPool } from './fx';
 
 /**
  * The Japanese-learning building (docs/DESIGN.md §4.1): an izakaya on the
@@ -329,6 +330,13 @@ function Exterior({ data, mats, detail }: { data: JapaneseBuildingData; mats: Ma
         <Chochin key={x} position={[x, 2.3, D + 0.3]} height={0.85} color="#ff4a2a" text={data.sign.lantern?.ja} />
       ))}
 
+      <FxOnly>
+        {[-1.6, 1.6].map((x) => (
+          <LightPool key={x} position={[x, 0.02, D + 0.9]} size={2.4} color="#ff5a2a" opacity={0.55} />
+        ))}
+        <LightPool position={[0, 0.02, D + 1.3]} size={2.2} scale={[1.5, 1]} color="#ffb36b" opacity={0.45} />
+      </FxOnly>
+
       {/* "Open" plaque beside the door */}
       <mesh position={[1.75, 1.5, D + 0.02]}>
         <planeGeometry args={[0.5, 0.19]} />
@@ -449,6 +457,12 @@ function Izakaya({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mat
       {/* Kumiko lattice with lanterns glowing behind it, on the left wall behind the counter */}
       <KumikoWall position={[-W + 0.2, 1.75, -2.8]} rotation={[0, Math.PI / 2, 0]} width={2.3} height={3.1} />
       <pointLight position={[-1.6, 2.6, -2.4]} color={PINK} intensity={7} distance={6} decay={2} />
+      <FxOnly>
+        <LightBeam position={[0.3, LOFT_Y - 0.2, -1.95]} length={2.3} radius={0.8} color="#ffb36b" opacity={0.2} />
+        <LightBeam position={[1.8, LOFT_Y - 0.2, -1.95]} length={2.3} radius={0.8} color="#ffb36b" opacity={0.2} />
+        <LightPool position={[0.85, 0.015, -1.2]} size={2} scale={[2.4, 0.55]} color="#ff2a6a" opacity={0.6} />
+        <LightPool position={[-2.9, 0.015, -2.8]} size={2} scale={[0.5, 1.3]} color={PINK} opacity={0.4} />
+      </FxOnly>
 
       {detail && <IzakayaProps data={data} />}
     </group>
@@ -821,6 +835,11 @@ function Loft({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; 
       {/* Study desk (its books, notebook, tea and lamp are models, below) */}
       <Box min={[0.7, y, -3.75]} max={[2.6, y + 0.74, -3.05]} material={mats.counter} />
       <pointLight position={[2.4, y + 1.1, -3.5]} color="#ffcf8a" intensity={3} distance={3} decay={2} />
+      <FxOnly>
+        <LightBeam position={[2.4, y + 1.2, -3.5]} length={0.46} radius={0.4} color="#ffcf8a" opacity={0.3} />
+        <LightPool position={[2.0, y + 0.745, -3.4]} size={1.4} color="#ffcf8a" opacity={0.35} />
+        <LightPool position={[0.4, y + 0.025, 0.4]} size={3} color="#ffd9a0" opacity={0.18} />
+      </FxOnly>
 
       {/* Low table (chabudai) with cushions and tea */}
       <mesh position={[0.4, y + 0.17, 0.4]} material={mats.counter}>

@@ -1,7 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { MeshReflectorMaterial } from '@react-three/drei';
-import { Bloom, EffectComposer } from '@react-three/postprocessing';
+import { MeshReflectorMaterial, PerformanceMonitor } from '@react-three/drei';
+import {
+  Bloom,
+  ChromaticAberration,
+  DepthOfField,
+  EffectComposer,
+  N8AO,
+  Noise,
+  ToneMapping,
+  Vignette,
+} from '@react-three/postprocessing';
+import { BlendFunction, ToneMappingMode, type DepthOfFieldEffect } from 'postprocessing';
 import * as THREE from 'three';
 import { focusFor, type Block, type CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
@@ -11,6 +21,7 @@ import { Label } from './Label';
 import { JapaneseBuilding } from './JapaneseBuilding';
 import { NightMarket } from './NightMarket';
 import { JAPANESE_PATH, JAPANESE_SECTIONS, samplePath, sectionProgress } from './paths';
+import { FxContext, Grade, LightPool, NeonEnvironment, patchHeightFog } from './fx';
 
 /**
  * The 3D city (docs/DESIGN.md §2–§4): procedural buildings, neon signs, one
@@ -24,10 +35,14 @@ interface Props {
   japanese: JapaneseBuildingData;
   route: string;
   tier: Exclude<QualityTier, 'low'>;
+  /** Cinematic pass (?fx=1, src/lib/fx.ts). */
+  fx: boolean;
 }
 
 const DUSK = new THREE.Color('#3a1f4d');
 const NIGHT = new THREE.Color('#05040b');
+/** With fx, the haze is a lifted violet so neon glows through it. */
+const HAZE = new THREE.Color('#1c1030');
 const OVERVIEW_OFFSET = new THREE.Vector3(70, 70, 70);
 /** World direction that points screen-right from the overview camera. */
 const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
@@ -37,8 +52,19 @@ const INTERIORS: Record<string, { blockId: string; path: typeof JAPANESE_PATH; s
   'interests/japanese': { blockId: 'interest-japanese', path: JAPANESE_PATH, sections: JAPANESE_SECTIONS },
 };
 
-export default function CityScene({ layout, japanese, route, tier }: Props) {
+export default function CityScene({ layout, japanese, route, tier, fx }: Props) {
   const high = tier === 'high';
+  // Must run before any material compiles (it patches shared shader chunks).
+  useMemo(() => fx && patchHeightFog(), [fx]);
+  const fxState = useMemo(() => ({ on: fx, high }), [fx, high]);
+  // What the camera looks at; depth of field focuses on it.
+  const lookTarget = useMemo(() => new THREE.Vector3(), []);
+  const dof = useRef<DepthOfFieldEffect>(null);
+  const path = route.split('#')[0];
+  const inside = !!INTERIORS[path];
+  // Adaptive resolution with fx: drop pixel ratio if the frame rate suffers.
+  const maxDpr = high ? 2 : 1.5;
+  const [dpr, setDpr] = useState(maxDpr);
   // Labels portal into a stable element: drei's <Html> otherwise re-creates its
   // React root when the event system connects after mount.
   const labelLayer = useRef<HTMLDivElement>(null!);
@@ -56,13 +82,25 @@ export default function CityScene({ layout, japanese, route, tier }: Props) {
       }}
     >
       <Canvas
-        dpr={high ? [1, 2] : [1, 1.5]}
+        dpr={fx ? dpr : [1, maxDpr]}
         gl={{ antialias: high, powerPreference: 'high-performance' }}
         camera={{ position: [60, 60, 60], fov: 22, near: 0.05, far: 500 }}
         aria-hidden="true"
       >
+        <FxContext.Provider value={fxState}>
+        {fx && (
+          <PerformanceMonitor
+            onDecline={() => setDpr((d) => Math.max(1, d - 0.5))}
+            onIncline={() => setDpr((d) => Math.min(maxDpr, d + 0.5))}
+          />
+        )}
         <color attach="background" args={[NIGHT.getHex()]} />
-        <fog attach="fog" args={[NIGHT.getHex(), 40, 160]} />
+        {fx ? (
+          <fogExp2 attach="fog" args={[HAZE.getHex(), 0.0075]} />
+        ) : (
+          <fog attach="fog" args={[NIGHT.getHex(), 40, 160]} />
+        )}
+        {fx && <NeonEnvironment />}
         <ambientLight intensity={0.15} />
         <hemisphereLight args={['#6b4cff', '#0a0614', 0.35]} />
         {layout.districts.map((d) => (
@@ -89,16 +127,46 @@ export default function CityScene({ layout, japanese, route, tier }: Props) {
         })}
         <NightMarket layout={layout} sign={japanese.sign} />
 
-        <CameraRig layout={layout} route={route} />
+        <CameraRig layout={layout} route={route} look={lookTarget} fx={fx} />
         <ReadySignal onReady={() => setReady(true)} />
+        <FocusFollow dof={dof} target={lookTarget} />
 
+        {/* Effects that aren't enabled render as empty fragments (the composer needs elements). */}
         <EffectComposer multisampling={high ? 4 : 0}>
-          <Bloom mipmapBlur intensity={high ? 1.3 : 0.9} luminanceThreshold={0.55} />
+          {fx && high ? (
+            <N8AO aoRadius={1.2} distanceFalloff={1} intensity={2.2} quality="medium" color="#06030c" />
+          ) : (
+            <></>
+          )}
+          <Bloom mipmapBlur intensity={fx ? 1.6 : high ? 1.3 : 0.9} luminanceThreshold={fx ? 0.6 : 0.55} />
+          {fx && high && !overview ? (
+            <DepthOfField ref={dof} target={[0, 0, 0]} worldFocusRange={inside ? 3 : 30} bokehScale={inside ? 2.5 : 1.5} />
+          ) : (
+            <></>
+          )}
+          {fx ? <Grade /> : <></>}
+          {fx ? <ToneMapping mode={ToneMappingMode.AGX} /> : <></>}
+          {fx && high ? (
+            <ChromaticAberration offset={[0.0007, 0.0007]} radialModulation modulationOffset={0.35} />
+          ) : (
+            <></>
+          )}
+          {fx ? <Vignette offset={0.28} darkness={0.62} /> : <></>}
+          {fx ? <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.35} /> : <></>}
         </EffectComposer>
+        </FxContext.Provider>
       </Canvas>
       <div ref={labelLayer} className="city-labels" />
     </div>
   );
+}
+
+/** Keeps depth of field focused on whatever the camera is looking at. */
+function FocusFollow({ dof, target }: { dof: React.RefObject<DepthOfFieldEffect | null>; target: THREE.Vector3 }) {
+  useFrame(() => {
+    dof.current?.target?.copy(target);
+  });
+  return null;
 }
 
 /** Calls onReady once a few frames have actually been drawn. */
@@ -121,9 +189,10 @@ function scrollProgress(): number {
   return max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
 }
 
-function CameraRig({ layout, route }: { layout: CityLayout; route: string }) {
+function CameraRig({ layout, route, look: lookTarget, fx }: { layout: CityLayout; route: string; look: THREE.Vector3; fx: boolean }) {
   const { camera, scene, size } = useThree();
-  const look = useRef(new THREE.Vector3());
+  const look = useRef(lookTarget);
+  const haze = useMemo(() => new THREE.Color(), []);
   const goalPos = useMemo(() => new THREE.Vector3(), []);
   const goalLook = useMemo(() => new THREE.Vector3(), []);
   const sky = useMemo(() => new THREE.Color(), []);
@@ -205,7 +274,12 @@ function CameraRig({ layout, route }: { layout: CityLayout; route: string }) {
 
     sky.copy(DUSK).lerp(NIGHT, night);
     if (scene.background instanceof THREE.Color) scene.background.lerp(sky, k);
-    if (scene.fog) scene.fog.color.lerp(sky, k);
+    if (scene.fog) {
+      // With fx the haze stays a lifted violet, so the sky glows through it.
+      haze.copy(sky);
+      if (fx) haze.lerp(HAZE, 0.75);
+      scene.fog.color.lerp(haze, k);
+    }
   });
 
   return null;
@@ -317,8 +391,16 @@ function HeroBlock({ block: b, showLabel, labelLayer }: HeroProps) {
         </mesh>
       ))}
       <Label block={b} y={b.h + 1.4} visible={showLabel} portal={labelLayer} />
+      {lit && <SignSpill color={trim} width={b.w} depth={b.d} />}
     </group>
   );
+}
+
+/** With fx: the storefront sign's light spilling onto the pavement. */
+function SignSpill({ color, width, depth }: { color: string; width: number; depth: number }) {
+  const { on } = useContext(FxContext);
+  if (!on) return null;
+  return <LightPool position={[0, 0.02, depth / 2 + 1.2]} size={2.4} scale={[width * 0.6, 1.1]} color={color} opacity={0.55} />;
 }
 
 function FillerCity({ layout, count }: { layout: CityLayout; count: number }) {

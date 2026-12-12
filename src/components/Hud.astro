@@ -25,8 +25,59 @@ import { url } from '../lib/url';
     </ul>
   </nav>
 </header>
+<!--
+  Comparison toggle for the cinematic pass (src/lib/fx.ts); shown only after ?fx
+  has been used. Outside <header>: its backdrop-filter would pin a fixed child to it.
+-->
+<button type="button" class="fx-toggle" aria-label="Toggle cinematic effects">
+  FX <span class="fx-on">on</span><span class="fx-off">off</span>
+</button>
+
+<script>
+  // Delegated, so it keeps working across ClientRouter page swaps.
+  document.addEventListener('click', (e) => {
+    if (!(e.target as Element).closest?.('.fx-toggle')) return;
+    const next = document.documentElement.dataset.fx === 'on' ? '0' : '1';
+    const u = new URL(location.href);
+    u.searchParams.set('fx', next);
+    // A full load: the effects are set up when the 3D scene starts.
+    location.href = u.toString();
+  });
+</script>
 
 <style>
+  .fx-toggle {
+    display: none;
+    position: fixed;
+    left: 1rem;
+    bottom: 1rem;
+    z-index: 30;
+    padding: 0.4rem 0.8rem;
+    font: 600 0.8rem var(--font-display, system-ui);
+    letter-spacing: 0.08em;
+    color: var(--text);
+    background: #07060dcc;
+    border: 1px solid #ffffff33;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+  :global(html[data-fx]) .fx-toggle {
+    display: inline-flex;
+    gap: 0.35em;
+  }
+  .fx-on,
+  .fx-off {
+    display: none;
+  }
+  :global(html[data-fx='on']) .fx-on {
+    display: inline;
+    color: #ff3ea5;
+  }
+  :global(html[data-fx='off']) .fx-off {
+    display: inline;
+    opacity: 0.6;
+  }
   .hud {
     position: sticky;
     top: 0;

@@ -45,6 +45,7 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
         var apply = function () {
           document.documentElement.dataset.js = '1';
           if (window.__cityTier) document.documentElement.dataset.quality = window.__cityTier;
+          if (window.__cityFx) document.documentElement.dataset.fx = window.__cityFx;
         };
         apply();
         if (!window.__cityHooked) {
