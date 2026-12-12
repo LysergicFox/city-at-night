@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { MeshReflectorMaterial, PerformanceMonitor } from '@react-three/drei';
 import {
@@ -22,6 +22,7 @@ import { JapaneseBuilding } from './JapaneseBuilding';
 import { NightMarket } from './NightMarket';
 import { JAPANESE_PATH, JAPANESE_SECTIONS, samplePath, sectionProgress } from './paths';
 import { FxContext, Grade, LightPool, NeonEnvironment, patchHeightFog } from './fx';
+import { makePuddlesReflect, PUDDLE_TILE, puddleTextures, Rain } from './weather';
 
 /**
  * The 3D city (docs/DESIGN.md §2–§4): procedural buildings, neon signs, one
@@ -107,7 +108,8 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
           <pointLight key={d.slug} position={[d.x, 10, d.z]} color={d.neon} intensity={60} distance={30} />
         ))}
 
-        <Ground high={high} layout={layout} />
+        <Ground high={high} layout={layout} wet={fx} />
+        {fx && <Rain target={lookTarget} inside={inside} high={high} />}
         <FillerCity layout={layout} count={high ? 220 : 110} />
         {layout.blocks.map((b) => {
           if (b.id === 'interest-japanese') {
@@ -288,36 +290,66 @@ function CameraRig({ layout, route, look: lookTarget, fx }: { layout: CityLayout
 
 /* ---------------------------------------------------------------- ground */
 
-function Ground({ high, layout }: { high: boolean; layout: CityLayout }) {
+const GROUND_SIZE = 400;
+
+function Ground({ high, layout, wet }: { high: boolean; layout: CityLayout; wet: boolean }) {
   const { x0, x1 } = layout.mainStreet;
   const dashes = [];
   for (let x = x0; x < x1; x += 3) dashes.push(x);
+  // UVs in puddle tiles: the reflector samples its roughness map with the raw
+  // UVs (ignoring texture.repeat), so the tiling goes into the geometry.
+  const geometry = useMemo(() => {
+    const g = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (GROUND_SIZE / PUDDLE_TILE), uv.getY(i) * (GROUND_SIZE / PUDDLE_TILE));
+    return g;
+  }, []);
+  const puddles = useMemo(() => (wet ? puddleTextures() : null), [wet]);
+  const reflector = useRef<THREE.Material>(null);
+  // Before the first compile: puddles add their reflection as light.
+  useLayoutEffect(() => {
+    if (wet && reflector.current) makePuddlesReflect(reflector.current);
+  }, [wet, high]);
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
-        <planeGeometry args={[400, 400]} />
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.01} geometry={geometry}>
         {high ? (
           <MeshReflectorMaterial
+            key={wet ? 'wet' : 'dry'}
+            ref={reflector as React.Ref<any>}
             mirror={0.6}
             blur={[300, 80]}
             resolution={1024}
             mixBlur={1}
-            mixStrength={1.6}
+            mixStrength={wet ? 2.2 : 1.6}
             roughness={0.9}
             depthScale={1}
             minDepthThreshold={0.4}
             maxDepthThreshold={1.4}
-            color="#0b0914"
+            color={wet ? '#17132a' : '#0b0914'}
             metalness={0.6}
+            map={puddles?.color}
+            roughnessMap={puddles?.roughness}
           />
         ) : (
-          <meshStandardMaterial color="#0b0914" roughness={0.6} metalness={0.4} />
+          <meshStandardMaterial
+            key={wet ? 'wet' : 'dry'}
+            color={wet ? '#17132a' : '#0b0914'}
+            roughness={wet ? 0.9 : 0.6}
+            metalness={0.4}
+            map={puddles?.color}
+            roughnessMap={puddles?.roughness}
+          />
         )}
       </mesh>
-      {/* Main street */}
+      {/* Main street: when wet, see-through so the reflections show on it too */}
       <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0, 0]}>
         <planeGeometry args={[x1 - x0, 3.2]} />
-        <meshStandardMaterial color="#141024" roughness={0.5} />
+        {wet ? (
+          <meshStandardMaterial color="#141024" roughness={0.35} transparent opacity={0.5} depthWrite={false} />
+        ) : (
+          <meshStandardMaterial color="#141024" roughness={0.5} />
+        )}
       </mesh>
       {dashes.map((x) => (
         <mesh key={x} rotation-x={-Math.PI / 2} position={[x + 0.75, 0.01, 0]}>
