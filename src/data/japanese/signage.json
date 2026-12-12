@@ -8,5 +8,8 @@
   { "id": "stats", "ja": "勉強の記録", "en": "Study record", "reviewed": false },
   { "id": "open", "ja": "営業中", "en": "Open for business", "reviewed": false },
   { "id": "market", "ja": "夜市", "en": "Night market", "reviewed": false },
-  { "id": "closed", "ja": "準備中", "en": "Getting ready (closed)", "reviewed": false }
+  { "id": "closed", "ja": "準備中", "en": "Getting ready (closed)", "reviewed": false },
+  { "id": "lantern", "ja": "言葉", "en": "Words (kotoba), on the door lanterns", "reviewed": false },
+  { "id": "poster-ramen", "ja": "ラーメン", "en": "Ramen", "reviewed": false },
+  { "id": "poster-study", "ja": "毎日少しずつ", "en": "A little every day", "reviewed": false }
 ]

@@ -74,7 +74,14 @@ export default function CityScene({ layout, japanese, route, tier }: Props) {
         {layout.blocks.map((b) => {
           if (b.id === 'interest-japanese') {
             return (
-              <JapaneseBuilding key={b.id} block={b} data={japanese} showLabel={overview} labelLayer={labelLayer} />
+              <JapaneseBuilding
+                key={b.id}
+                block={b}
+                data={japanese}
+                showLabel={overview}
+                labelLayer={labelLayer}
+                near={route.startsWith('interests/japanese') || route.startsWith('districts/market')}
+              />
             );
           }
           if (b.kind === 'stall') return null; // drawn by NightMarket

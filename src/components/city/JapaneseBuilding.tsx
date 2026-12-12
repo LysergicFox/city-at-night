@@ -3,8 +3,11 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Block } from '../../data/layout';
 import { kanjiOfDay, menuWords, type JapaneseBuildingData } from '../../data/japanese/pick';
+import { url } from '../../lib/url';
 import { JA_SANS, JA_SERIF, mulberry32, textTexture } from './textures';
 import { Label } from './Label';
+import { Prop } from './Prop';
+import { CherryTree, Chochin, KumikoWall, NeonCloud, Poster } from './JapaneseDecor';
 
 /**
  * The Japanese-learning building (docs/DESIGN.md §4.1): an izakaya on the
@@ -24,24 +27,56 @@ const LOFT_Y = 3.6;
 const ROOF_Y = 7.2;
 const NEON = '#ff5a36';
 const WARM = '#ffb347';
+// Interior accents from the inspiration photos: magenta and violet neon.
+const PINK = '#ff3ea5';
+const VIOLET = '#b04dff';
 
 interface Props {
   block: Block;
   data: JapaneseBuildingData;
   showLabel: boolean;
   labelLayer: React.RefObject<HTMLDivElement>;
+  /**
+   * True once the visitor heads to the market or this building. Models and
+   * textures load only then, never on the overview (docs/ASSETS.md).
+   */
+  near: boolean;
 }
 
-export function JapaneseBuilding({ block: b, data, showLabel, labelLayer }: Props) {
+/** Cedar planks (Poly Haven, CC0), re-encoded to 512 px WebP. */
+function useCedar(load: boolean) {
+  return useMemo(() => {
+    if (!load) return null;
+    const loader = new THREE.TextureLoader();
+    const get = (m: string, srgb: boolean) => {
+      const t = loader.load(url(`textures/cedar_${m}.webp`));
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    // arm = AO/roughness/metalness packed; roughness reads the green channel.
+    return { map: get('diff', true), normalMap: get('nor_gl', false), roughnessMap: get('arm', false) };
+  }, [load]);
+}
+
+export function JapaneseBuilding({ block: b, data, showLabel, labelLayer, near }: Props) {
+  // Latch: once loaded, keep the detail so it doesn't pop out on the way back.
+  const [detail, setDetail] = useState(near);
+  useEffect(() => {
+    if (near) setDetail(true);
+  }, [near]);
+  const cedar = useCedar(detail);
+
   const mats = useMemo(
     () => ({
       exterior: new THREE.MeshStandardMaterial({ color: '#1d1418', roughness: 0.9 }),
       trim: new THREE.MeshStandardMaterial({ color: '#2b1c14', roughness: 0.8 }),
-      woodWall: new THREE.MeshStandardMaterial({ color: '#6b4428', roughness: 0.85 }),
+      woodWall: new THREE.MeshStandardMaterial({ color: cedar ? '#b98a66' : '#6b4428', roughness: 0.85, ...(cedar ?? {}) }),
       plaster: new THREE.MeshStandardMaterial({ color: '#d8c8a6', roughness: 0.95 }),
-      floor: new THREE.MeshStandardMaterial({ color: '#4a2f1d', roughness: 0.7 }),
+      floor: new THREE.MeshStandardMaterial({ color: cedar ? '#7a5238' : '#4a2f1d', roughness: 0.7, ...(cedar ?? {}) }),
       tatami: new THREE.MeshStandardMaterial({ color: '#a7a46a', roughness: 0.95 }),
-      counter: new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 0.6 }),
+      counter: new THREE.MeshStandardMaterial({ color: cedar ? '#e0a878' : '#8a5a32', roughness: 0.6, ...(cedar ?? {}) }),
       dark: new THREE.MeshStandardMaterial({ color: '#191213', roughness: 0.8 }),
       glass: new THREE.MeshStandardMaterial({
         color: '#ffcf8a',
@@ -55,17 +90,18 @@ export function JapaneseBuilding({ block: b, data, showLabel, labelLayer }: Prop
       warmGlow: new THREE.MeshBasicMaterial({ color: '#ffd59a', toneMapped: false }),
       andon: new THREE.MeshBasicMaterial({ color: '#c98a4a', toneMapped: false }),
       cushion: new THREE.MeshStandardMaterial({ color: '#7a1e1a', roughness: 1 }),
+      pinkNeon: new THREE.MeshBasicMaterial({ color: '#ff2a6a', toneMapped: false }),
     }),
-    [],
+    [cedar],
   );
 
   return (
     <group position={[b.x, 0, b.z]}>
       <Shell mats={mats} />
-      <Exterior data={data} mats={mats} />
-      <Izakaya data={data} mats={mats} />
+      <Exterior data={data} mats={mats} detail={detail} />
+      <Izakaya data={data} mats={mats} detail={detail} />
       <Stairs mats={mats} />
-      <Loft data={data} mats={mats} />
+      <Loft data={data} mats={mats} detail={detail} />
       <Label block={b} y={ROOF_Y + 1.6} visible={showLabel} portal={labelLayer} />
     </group>
   );
@@ -85,7 +121,8 @@ type Mats = Record<
   | 'lantern'
   | 'warmGlow'
   | 'andon'
-  | 'cushion',
+  | 'cushion'
+  | 'pinkNeon',
   THREE.Material
 >;
 
@@ -98,13 +135,27 @@ function Box({ min, max, material, ...rest }: { min: V3; max: V3; material: THRE
   React.ComponentProps<'mesh'>,
   'material'
 >) {
-  const size: V3 = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  const [sx, sy, sz] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   const pos: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
-  return (
-    <mesh position={pos} material={material} {...rest}>
-      <boxGeometry args={size} />
-    </mesh>
-  );
+  const geometry = useMemo(() => worldUvBox(sx, sy, sz), [sx, sy, sz]);
+  return <mesh position={pos} material={material} geometry={geometry} {...rest} />;
+}
+
+/** A box whose UVs are in world units (one texture tile per 1.6 units), so planks keep their size on every wall. */
+function worldUvBox(sx: number, sy: number, sz: number) {
+  const g = new THREE.BoxGeometry(sx, sy, sz);
+  const pos = g.getAttribute('position');
+  const nrm = g.getAttribute('normal');
+  const uv = g.getAttribute('uv');
+  const TILE = 1.6;
+  for (let i = 0; i < uv.count; i++) {
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    const [nx, ny] = [Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i))];
+    // Planks run vertically on walls; the floor uses x/z.
+    const [u, v] = nx > 0.5 ? [z, y] : ny > 0.5 ? [x, z] : [x, y];
+    uv.setXY(i, u / TILE, v / TILE);
+  }
+  return g;
 }
 
 /**
@@ -223,7 +274,7 @@ function Shell({ mats }: { mats: Mats }) {
 
 /* ------------------------------------------------------------ exterior */
 
-function Exterior({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
+function Exterior({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; detail: boolean }) {
   const shop = data.sign.shop?.ja ?? 'ことば屋';
   const open = data.sign.open?.ja ?? '営業中';
   // One texture for the whole curtain; each of the three panels shows a third.
@@ -273,15 +324,9 @@ function Exterior({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
       ))}
       <Box min={[-1.3, 2.58, D]} max={[1.3, 2.64, D + 0.12]} material={mats.trim} />
 
-      {/* Chochin lanterns either side of the door */}
+      {/* Chōchin lanterns either side of the door */}
       {[-1.6, 1.6].map((x) => (
-        <group key={x} position={[x, 2.3, D + 0.3]}>
-          <mesh scale={[0.28, 0.4, 0.28]} material={mats.lantern}>
-            <sphereGeometry args={[1, 16, 12]} />
-          </mesh>
-          <Box min={[-0.16, 0.38, -0.16]} max={[0.16, 0.44, 0.16]} material={mats.dark} />
-          <Box min={[-0.16, -0.44, -0.16]} max={[0.16, -0.38, 0.16]} material={mats.dark} />
-        </group>
+        <Chochin key={x} position={[x, 2.3, D + 0.3]} height={0.85} color="#ff4a2a" text={data.sign.lantern?.ja} />
       ))}
 
       {/* "Open" plaque beside the door */}
@@ -303,18 +348,68 @@ function Exterior({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
       <Box min={[-W - 0.2, ROOF_Y + 0.25, D + 0.38]} max={[W + 0.2, ROOF_Y + 0.33, D + 0.46]} material={mats.neon} />
       <Box min={[-W - 0.25, ROOF_Y + 0.25, -D - 0.25]} max={[-W - 0.17, ROOF_Y + 0.33, D + 0.46]} material={mats.neon} />
       <Box min={[W + 0.17, ROOF_Y + 0.25, -D - 0.25]} max={[W + 0.25, ROOF_Y + 0.33, D + 0.46]} material={mats.neon} />
+
+      {/* Window planter: a ledge of trailing plants, as on the inspiration balconies */}
+      <Box min={[-2.05, 4.32, D]} max={[2.05, 4.48, D + 0.32]} material={mats.trim} />
+
+      {detail && <ExteriorClutter />}
+    </group>
+  );
+}
+
+/**
+ * Lived-in clutter (Inspiration/Japanese Building.jpg): AC units, pipes and
+ * cables on the walls, tanks and antennas on the roof, vines, and a cherry
+ * tree in the side alley. CC0 models (docs/ASSETS.md) plus code-built pieces.
+ */
+function ExteriorClutter() {
+  const roof = ROOF_Y + 0.25;
+  return (
+    <group>
+      {/* Facade, left of the window: AC unit under a small neon cloud */}
+      <Prop src="japanese/ac-a.glb" fit={0.8} axis="x" anchor="back" position={[-2.75, 3.95, D]} />
+      <NeonCloud position={[-2.75, 5.55, D + 0.06]} scale={0.42} color={PINK} />
+      {/* Vines spilling from the roof edge */}
+      <Prop src="japanese/vines.glb" fit={2.0} axis="x" anchor="top" position={[-2.55, ROOF_Y, D + 0.15]} />
+      {/* Planter plants (pots sit on the ledge, vines hang below) */}
+      <Prop src="japanese/pothos-medium.glb" fit={1.0} axis="y" anchor="pivot" position={[-1.2, 4.48, D + 0.16]} />
+      <Prop src="japanese/pothos-small.glb" fit={0.42} axis="y" anchor="bottom" position={[-0.1, 4.48, D + 0.16]} />
+      <Prop src="japanese/pothos-large.glb" fit={1.2} axis="y" anchor="pivot" position={[1.1, 4.48, D + 0.16]} />
+      {/* A cable dropping from the roof past the kanban */}
+      <Prop src="japanese/cable-long.glb" fit={2.4} axis="y" anchor="top" position={[2.45, ROOF_Y, D + 0.3]} />
+
+      {/* Side walls */}
+      <Prop src="japanese/ac-b.glb" fit={1.0} axis="x" anchor="back" position={[-W, 5.5, -1.5]} rotation={[0, -Math.PI / 2, 0]} />
+      <Prop
+        src="japanese/pipes.glb"
+        fit={3.4}
+        axis="y"
+        orient={[-Math.PI / 2, 0, 0]}
+        position={[-W - 0.42, 0, 2.6]}
+      />
+      <Prop src="japanese/ac-stacked.glb" fit={1.1} axis="y" position={[W + 0.35, 0, 0.6]} rotation={[0, Math.PI / 2, 0]} />
+
+      {/* Roof */}
+      <Prop src="japanese/water-tank.glb" fit={2.0} axis="y" position={[2.1, roof, -2.0]} />
+      <Prop src="japanese/antenna.glb" fit={0.9} position={[-2.3, roof, -2.2]} />
+      <Prop src="japanese/satellite-dish.glb" fit={1.0} position={[-0.6, roof, 2.6]} />
+      <Prop src="japanese/pipe.glb" fit={0.7} position={[0.4, roof, -2.8]} />
+
+      {/* Side alley: a cherry tree in bloom in front of a shoji screen */}
+      <CherryTree position={[-5.4, 0, 0.6]} />
+      <Prop src="japanese/shoji-wall.glb" fit={2.4} axis="y" position={[-5.6, 0, -1.9]} />
     </group>
   );
 }
 
 /* ------------------------------------------------------------ ground floor: izakaya */
 
-function Izakaya({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
+function Izakaya({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; detail: boolean }) {
   const menu = menuWords(data.words);
   const bottles = useMemo(() => {
     const rand = mulberry32(42);
     const colors = ['#2f6b3a', '#7a4a16', '#d8e6e0', '#3a2a5c', '#8a2a1c'];
-    return Array.from({ length: 14 }, (_, i) => ({
+    return Array.from({ length: 12 }, (_, i) => ({
       x: -1.1 + i * 0.3 + rand() * 0.06,
       h: 0.28 + rand() * 0.16,
       color: colors[Math.floor(rand() * colors.length)],
@@ -326,16 +421,9 @@ function Izakaya({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
       {/* Counter and stools */}
       <Box min={[-1.3, 0, -2.35]} max={[3.0, 1.0, -1.65]} material={mats.counter} />
       <Box min={[-1.35, 1.0, -2.4]} max={[3.05, 1.06, -1.55]} material={mats.trim} />
-      {[-0.7, 0.3, 1.3, 2.3].map((x) => (
-        <group key={x} position={[x, 0, -1.05]}>
-          <mesh position-y={0.36} material={mats.dark}>
-            <cylinderGeometry args={[0.05, 0.08, 0.72, 8]} />
-          </mesh>
-          <mesh position-y={0.74} material={mats.counter}>
-            <cylinderGeometry args={[0.21, 0.21, 0.06, 16]} />
-          </mesh>
-        </group>
-      ))}
+      {/* Neon underglow along the counter, as in the "General" photo */}
+      <Box min={[-1.3, 0.03, -1.66]} max={[3.0, 0.07, -1.62]} material={mats.pinkNeon} />
+      <Box min={[-1.35, 0.95, -1.57]} max={[3.05, 0.99, -1.54]} material={mats.pinkNeon} />
 
       {/* Bottle shelf behind the counter */}
       <Box min={[-1.3, 1.22, -3.82]} max={[3.0, 1.26, -3.55]} material={mats.trim} />
@@ -350,12 +438,78 @@ function Izakaya({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
       <KanjiSign3D data={data} mats={mats} />
       <TicketMachine3D data={data} mats={mats} />
 
-      {/* String of small lanterns along the ceiling */}
+      {/* A row of paper lanterns along the ceiling, white and red */}
       {Array.from({ length: 7 }, (_, i) => (
-        <mesh key={i} position={[-2.6 + i * 0.95, 3.2, -0.6]} scale={[0.08, 0.11, 0.08]} material={mats.lantern}>
-          <sphereGeometry args={[1, 10, 8]} />
-        </mesh>
+        <Chochin key={i} position={[-2.6 + i * 0.95, 3.12, -0.6]} height={0.3} color={i % 2 ? '#ff4a2a' : '#ffe6c8'} />
       ))}
+
+      {/* Neon clouds on the back wall, either side of the menu */}
+      <NeonCloud position={[-2.35, 2.75, -3.76]} scale={0.55} color={PINK} />
+      <NeonCloud position={[2.55, 2.95, -3.76]} scale={0.38} color={VIOLET} />
+      {/* Kumiko lattice with lanterns glowing behind it, on the left wall behind the counter */}
+      <KumikoWall position={[-W + 0.2, 1.75, -2.8]} rotation={[0, Math.PI / 2, 0]} width={2.3} height={3.1} />
+      <pointLight position={[-1.6, 2.6, -2.4]} color={PINK} intensity={7} distance={6} decay={2} />
+
+      {detail && <IzakayaProps data={data} />}
+    </group>
+  );
+}
+
+/** Food, stools, screens and plants (CC0 models, docs/ASSETS.md). */
+function IzakayaProps({ data }: { data: JapaneseBuildingData }) {
+  const top = 1.06; // counter top
+  const poster = (id: string, fallback: string) => data.sign[id]?.ja ?? fallback;
+  return (
+    <group>
+      {[-0.7, 0.3, 1.3, 2.3].map((x) => (
+        <Prop key={x} src="japanese/stool.glb" fit={0.82} axis="y" position={[x, 0, -1.05]} tint={{ Cushin: '#d0306a' }} />
+      ))}
+
+      {/* On the counter: a bowl and chopsticks at each seat, sides between */}
+      <Prop src="japanese/ramen.glb" fit={0.36} position={[0.3, top, -1.88]} />
+      <Prop src="japanese/chopsticks.glb" fit={0.26} axis="x" position={[0.3, top, -1.62]} />
+      <Prop src="japanese/udon.glb" fit={0.34} position={[1.3, top, -1.88]} />
+      <Prop src="japanese/chopsticks.glb" fit={0.26} axis="x" position={[1.3, top, -1.62]} />
+      <Prop src="japanese/gyoza.glb" fit={0.28} position={[-0.7, top, -1.9]} rotation={[0, Math.PI / 2, 0]} />
+      <Prop src="japanese/soy.glb" fit={0.11} position={[-0.38, top, -1.72]} />
+      <Prop src="japanese/dango.glb" fit={0.3} position={[2.3, top, -1.86]} />
+      <Prop src="japanese/rice-ball.glb" fit={0.22} position={[1.82, top, -2.08]} />
+      <Prop src="japanese/pot-filled.glb" fit={0.44} position={[-1.0, top, -2.12]} />
+      <Prop src="japanese/steamer.glb" fit={0.38} position={[2.72, top, -2.08]} />
+      <Prop src="japanese/steamer.glb" fit={0.38} position={[2.72, top + 0.146, -2.08]} rotation={[0, 0.4, 0]} />
+
+      {/* Old TVs hung from the ceiling with dangling cables (the "Ramen" photo) */}
+      <Prop src="japanese/tv-a.glb" fit={0.72} axis="y" anchor="top" position={[2.6, LOFT_Y - 0.2, -1.3]} rotation={[0, -0.5, 0]} glow={{ Texture_Signs: '#7fd6ff' }} />
+      <Prop src="japanese/tv-b.glb" fit={0.62} axis="y" anchor="top" position={[-0.95, LOFT_Y - 0.2, -1.25]} rotation={[0, 0.45, 0]} glow={{ Texture_Signs: '#c79bff' }} />
+      <Prop src="japanese/cable.glb" fit={0.7} axis="y" anchor="top" position={[2.95, LOFT_Y - 0.2, -1.1]} />
+      <Prop src="japanese/cable.glb" fit={0.55} axis="y" anchor="top" position={[-1.3, LOFT_Y - 0.2, -1.05]} />
+      <Prop src="japanese/tv-vintage.glb" fit={0.4} position={[2.72, 1.26, -3.68]} rotation={[0, -0.25, 0]} />
+
+      {/* Plants: by the door, and trailing off the bottle shelf */}
+      <Prop src="japanese/potted-plant.glb" fit={0.95} axis="y" position={[-2.95, 0, 3.45]} />
+      <Prop src="japanese/houseplant.glb" fit={0.8} axis="y" position={[2.95, 0, 3.45]} />
+      <Prop src="japanese/pothos-small.glb" fit={0.36} axis="y" position={[-1.25, 1.26, -3.68]} />
+
+      {/* Posters on the right wall */}
+      <Poster
+        position={[W - 0.19, 1.95, -0.75]}
+        rotation={[0, -Math.PI / 2, 0]}
+        bg="#2a0f3a"
+        lines={[
+          { text: poster('poster-ramen', 'ラーメン'), size: 0.13, color: '#ff8ad8', font: JA_SANS, weight: '800' },
+          { text: data.sign['poster-ramen']?.en ?? 'Ramen', size: 0.06, color: '#ffe3f4', font: 'ui-sans-serif, sans-serif' },
+        ]}
+      />
+      <Poster
+        position={[W - 0.19, 1.85, 0.55]}
+        rotation={[0, -Math.PI / 2, 0]}
+        bg="#f2e6cf"
+        size={[0.62, 0.9]}
+        lines={[
+          { text: poster('poster-study', '毎日少しずつ'), size: 0.085, color: '#2a1d14', font: JA_SERIF },
+          { text: data.sign['poster-study']?.en ?? 'A little every day', size: 0.05, color: '#b8432a', font: 'ui-sans-serif, sans-serif' },
+        ]}
+      />
     </group>
   );
 }
@@ -615,7 +769,7 @@ function Stairs({ mats }: { mats: Mats }) {
 
 /* ------------------------------------------------------------ upstairs: study loft */
 
-function Loft({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
+function Loft({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; detail: boolean }) {
   const y = LOFT_Y;
   const statsTex = useMemo(() => {
     const title = data.sign.stats?.ja ?? '勉強の記録';
@@ -664,26 +818,9 @@ function Loft({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
         <Box min={[-1.0, -0.68, -0.02]} max={[1.0, 0.68, 0]} material={mats.trim} />
       </group>
 
-      {/* Study desk: books, a notebook, coffee, and a lamp */}
+      {/* Study desk (its books, notebook, tea and lamp are models, below) */}
       <Box min={[0.7, y, -3.75]} max={[2.6, y + 0.74, -3.05]} material={mats.counter} />
-      <Box min={[0.85, y + 0.74, -3.6]} max={[1.15, y + 0.94, -3.3]} material={mats.dark} />
-      <Box min={[0.85, y + 0.94, -3.58]} max={[1.13, y + 1.0, -3.32]} material={mats.woodWall} />
-      <mesh position={[1.7, y + 0.745, -3.35]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[0.42, 0.3]} />
-        <meshStandardMaterial color="#f7f1e3" roughness={1} />
-      </mesh>
-      <mesh position={[2.25, y + 0.8, -3.3]} material={mats.plaster}>
-        <cylinderGeometry args={[0.05, 0.045, 0.11, 12]} />
-      </mesh>
-      <group position={[2.4, y + 0.74, -3.6]}>
-        <mesh position-y={0.2} material={mats.dark}>
-          <cylinderGeometry args={[0.015, 0.015, 0.4, 6]} />
-        </mesh>
-        <mesh position-y={0.42} material={mats.warmGlow}>
-          <coneGeometry args={[0.12, 0.14, 12, 1, true]} />
-        </mesh>
-        <pointLight position={[0, 0.35, 0.1]} color="#ffcf8a" intensity={3} distance={3} decay={2} />
-      </group>
+      <pointLight position={[2.4, y + 1.1, -3.5]} color="#ffcf8a" intensity={3} distance={3} decay={2} />
 
       {/* Low table (chabudai) with cushions and tea */}
       <mesh position={[0.4, y + 0.17, 0.4]} material={mats.counter}>
@@ -698,9 +835,6 @@ function Loft({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
       ].map(([x, z]) => (
         <Box key={z} min={[x - 0.32, y + 0.02, z - 0.32]} max={[x + 0.32, y + 0.1, z + 0.32]} material={mats.cushion} />
       ))}
-      <mesh position={[0.55, y + 0.24, 0.35]} material={mats.plaster}>
-        <cylinderGeometry args={[0.045, 0.04, 0.08, 12]} />
-      </mesh>
 
       {/* Bookshelf on the right wall */}
       <Box min={[W - 0.5, y, -0.5]} max={[W - 0.18, y + 1.9, 2.4]} material={mats.trim} />
@@ -711,10 +845,37 @@ function Loft({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
         </mesh>
       ))}
 
-      {/* Paper lantern (andon) hanging from the ceiling */}
-      <mesh position={[0.3, y + 3.0, 0.4]} scale={[0.22, 0.28, 0.22]} material={mats.andon}>
-        <sphereGeometry args={[1, 16, 12]} />
-      </mesh>
+      {/* Paper lantern hanging from the ceiling */}
+      <Chochin position={[0.3, y + 3.0, 0.4]} height={0.55} color="#ffe6c8" />
+
+      {detail && <LoftProps />}
+    </group>
+  );
+}
+
+/** Study things, a resident cat, shoji and plants (CC0 models, docs/ASSETS.md). */
+function LoftProps() {
+  const y = LOFT_Y;
+  const desk = y + 0.74;
+  const table = y + 0.2; // chabudai top
+  return (
+    <group>
+      <Prop src="japanese/books.glb" fit={0.34} position={[1.0, desk, -3.42]} />
+      <Prop src="japanese/open-book.glb" fit={0.42} position={[1.7, desk, -3.36]} />
+      <Prop src="japanese/table-lamp.glb" fit={0.5} axis="y" position={[2.4, desk, -3.55]} />
+      <Prop src="japanese/cup-tea.glb" fit={0.15} position={[2.05, desk, -3.22]} />
+      <Prop src="japanese/kettle.glb" fit={0.24} position={[0.25, table, 0.3]} />
+      <Prop src="japanese/cup-tea.glb" fit={0.13} position={[0.62, table, 0.5]} rotation={[0, 2, 0]} />
+      {/* The study cat, idling on the cushion in view of the desk */}
+      <Prop src="japanese/cat.glb" fit={0.55} position={[0.4, y + 0.1, -0.55]} rotation={[0, Math.PI - 0.45, 0]} animation="Idle" />
+
+      {/* Shoji panel on the left wall, a sliding closet door on the right */}
+      <Prop src="japanese/shoji-interior.glb" fit={2.5} axis="y" anchor="back" position={[-W + 0.18, y + 1.25, -2.75]} rotation={[0, Math.PI / 2, 0]} />
+      <Prop src="japanese/japanese-door.glb" fit={2.4} axis="y" anchor="back" position={[W - 0.18, y + 1.2, -2.45]} rotation={[0, -Math.PI / 2, 0]} />
+
+      {/* Plants: a pothos trailing off the bookshelf, a pot by the window */}
+      <Prop src="japanese/pothos-large.glb" fit={1.1} axis="y" anchor="pivot" position={[W - 0.34, y + 1.9, 2.05]} />
+      <Prop src="japanese/potted-plant.glb" fit={1.0} axis="y" position={[2.95, y, 3.4]} />
     </group>
   );
 }
