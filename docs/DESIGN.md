@@ -42,14 +42,44 @@ A **scroll-driven story through a cyberpunk / synthwave city at night**.
 | App row | Mobile & app projects (e.g. Kindred) | Electric blue |
 | Arcade | Game dev (e.g. Unity bullet-hell prototype) | Hot pink |
 | Security back-alley | Lab / CTF write-ups + security tooling (**no NDA'd bug bounty findings**) | Toxic green |
+| Night market (夜市) | Interests & hobbies (first: learning Japanese) | Lantern red-orange `#ff5a36` + warm `#ffb347` |
 
 Main street blends the district colors as the career progresses.
+
+### Night market district (added 2026-12-12)
+
+A **futuristic, cozy night market**: still cyberpunk, but warmer and more personal than the tech districts. Hobbies live here; their routes are `/interests/<slug>`.
+
+- **Set dressing:** lantern strings, food carts, vending machines, holographic signs: atmosphere only, no content.
+- **Shuttered stalls:** a couple of unlit, shutters-down stalls reserved for future hobbies.
 
 ## 4. Interiors
 
 - **Every project gets a unique, hand-made interior.** This is deliberate and the single biggest scope driver — keep the project count small.
 - v1 launches with **3–4 projects, one per district**.
 - Security interior: tooling shown on in-room screens, write-ups as "case files" on a desk.
+
+### 4.1 First vertical slice: the Japanese-learning building
+
+The first interior built, proving the interior pipeline before the arcade and the others.
+
+**Two floors:**
+
+| Floor | Room | Content |
+|---|---|---|
+| Ground | **Izakaya** counter facing the market (noren curtain, lanterns, menu boards) | The **play** floor: bilingual menu boards, a **neon kanji-of-the-day sign** over the counter (tap to flip to reading + meaning), and a **ticket machine (shokken-ki)** by the door: press a button, a vocab ticket prints. |
+| Upstairs | **Study loft** (retro kissaten: coffee, textbooks, flashcards) | The **study** floor: progress stats on the wall, and the **why & how** write-up (why I'm learning, methods, resources) on the desk. |
+
+**Navigation:** scroll drives a guided camera path: street → through the noren → across the izakaya → up the stairs → the loft, with the content panel scrolling in sync. Along the way, the kanji sign, ticket machine and other props are **clickable hotspots**.
+
+**Content sources:**
+- **Words and kanji:** a curated list of words *I've actually learned* (data file, with my own notes). Feeds both the kanji sign and the ticket machine. "Of the day" rotates by date client-side; the HTML fallback shows the build-day pick.
+- **Progress stats:** a **manual** data file for now. Its schema should be easy to fill from a **MaruMori** stat export later.
+- **Japanese signage:** Claude drafts natural Japanese with English glosses; I review and correct. Every sign shows its English on hover.
+
+**Fallbacks:** the ticket machine and the kanji sign also exist as **HTML widgets** (CSS-only flip/reveal so they work with JS off); the 3D props use the same data.
+
+**Models:** **CC0 asset packs** (e.g. Kenney, Quaternius, Poly Pizza) for general furniture, with exact downloads listed for approval first, plus **code-built** Japanese-specific props (ticket machine, noren, lanterns, neon kanji signs).
 
 ## 5. Visual identity
 
@@ -91,6 +121,7 @@ Real, shareable routes — each is a crawlable HTML page and, when 3D is active,
 - `/projects/<slug>` — a project's building interior
 - `/districts/<slug>` — a district
 - `/resume` — main street / work history
+- `/interests/<slug>` — a hobby building in the night market (e.g. `/interests/japanese`)
 
 ## 10. Tech stack
 
@@ -107,7 +138,7 @@ Real, shareable routes — each is a crawlable HTML page and, when 3D is active,
 ## 12. Roadmap
 
 **v1 — polished city**
-- 3D city, time-of-night, main street, 4 districts, 3–4 unique interiors
+- 3D city, time-of-night, main street, 5 districts (incl. night market), 4–5 unique interiors — **Japanese building first**, then the arcade
 - All three fallback layers + tiered quality
 - Real routes, HUD, payphone, audio, district palettes + typography
 
@@ -120,6 +151,8 @@ Real, shareable routes — each is a crawlable HTML page and, when 3D is active,
 ## 13. Open questions
 
 - Exact project list for v1 (one per district).
+- MaruMori stat export format (to automate the Japanese progress stats).
+- The why & how write-up and the curated word list for the Japanese building (mine to write).
 - Signature typeface and monogram design.
 - Final district palette values.
 - Guide character identity (v2).
