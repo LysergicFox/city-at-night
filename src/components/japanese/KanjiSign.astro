@@ -1,0 +1,122 @@
+---
+/**
+ * Kanji of the day (HTML version). A <details> flip card, so it works with JS
+ * off; the build-day pick is rendered, and a small script swaps in today's pick
+ * when JS runs. The 3D neon sign uses the same kanjiOfDay() function.
+ */
+import Ja from './Ja.astro';
+import { kanjiOfDay, type JapaneseWord } from '../../data/japanese';
+
+interface Props {
+  words: JapaneseWord[];
+}
+const { words } = Astro.props;
+const kanji = words.filter((w) => w.type === 'kanji');
+const today = kanjiOfDay(words, new Date());
+---
+
+{
+  today && (
+    <details class="kanji-sign" data-kanji={JSON.stringify(kanji)}>
+      <summary>
+        <span class="label">
+          <Ja id="kanji-sign" />
+        </span>
+        <span class="glyph" lang="ja" data-field="text">
+          {today.text}
+        </span>
+        <span class="hint">Tap to flip</span>
+      </summary>
+      <div class="back">
+        <p class="reading" lang="ja" data-field="reading">
+          {today.reading}
+        </p>
+        <p class="meaning" data-field="meaning">
+          {today.meaning}
+        </p>
+        <p class="note" data-field="note" hidden={!today.note}>
+          {today.note}
+        </p>
+      </div>
+    </details>
+  )
+}
+
+<script>
+  import { kanjiOfDay, type JapaneseWord } from '../../data/japanese/pick';
+
+  // Swap the build-day pick for today's (the static HTML can be days old).
+  function refresh() {
+    document.querySelectorAll<HTMLDetailsElement>('.kanji-sign[data-kanji]').forEach((el) => {
+      const words = JSON.parse(el.dataset.kanji!) as JapaneseWord[];
+      const today = kanjiOfDay(words, new Date());
+      if (!today) return;
+      for (const field of ['text', 'reading', 'meaning', 'note'] as const) {
+        const node = el.querySelector<HTMLElement>(`[data-field="${field}"]`);
+        if (!node) continue;
+        node.textContent = today[field] ?? '';
+        if (field === 'note') node.hidden = !today.note;
+      }
+    });
+  }
+  document.addEventListener('astro:page-load', refresh);
+</script>
+
+<style>
+  .kanji-sign {
+    margin: 1.5rem 0;
+    border: 2px solid var(--neon-market);
+    border-radius: 10px;
+    background: #12080a;
+    box-shadow:
+      0 0 18px #ff5a3655,
+      inset 0 0 18px #ff5a3622;
+    text-align: center;
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .label {
+    font-size: 0.85rem;
+    color: var(--neon-market-warm);
+    letter-spacing: 0.2em;
+  }
+  .glyph {
+    font-size: 4.5rem;
+    line-height: 1.1;
+    color: var(--neon-market);
+    text-shadow:
+      0 0 12px #ff5a36aa,
+      0 0 30px #ff5a3666;
+  }
+  .hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .kanji-sign[open] .hint {
+    visibility: hidden;
+  }
+  .back {
+    padding: 0 1rem 1rem;
+  }
+  .back p {
+    margin: 0.25rem 0;
+  }
+  .reading {
+    font-size: 1.4rem;
+    color: var(--neon-market-warm);
+  }
+  .note {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+</style>

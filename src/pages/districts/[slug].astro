@@ -11,9 +11,15 @@ export function getStaticPaths() {
 }
 
 const { district } = Astro.props;
-const projects = (await getCollection('projects', (p) => p.data.district === district.slug)).sort(
-  (a, b) => a.data.order - b.data.order,
-);
+// The night market holds hobbies (interests); the other districts hold projects.
+const entries =
+  district.slug === 'market'
+    ? (await getCollection('interests'))
+        .sort((a, b) => a.data.order - b.data.order)
+        .map((i) => ({ href: url(`interests/${i.id}`), title: i.data.title, tagline: i.data.tagline }))
+    : (await getCollection('projects', (p) => p.data.district === district.slug))
+        .sort((a, b) => a.data.order - b.data.order)
+        .map((p) => ({ href: url(`projects/${p.id}`), title: p.data.title, tagline: p.data.tagline }));
 ---
 
 <Base title={district.name} description={district.tagline}>
@@ -22,11 +28,18 @@ const projects = (await getCollection('projects', (p) => p.data.district === dis
   <p>{district.tagline}</p>
   <ul>
     {
-      projects.map((p) => (
+      entries.map((e) => (
         <li>
-          <a href={url(`projects/${p.id}`)}>{p.data.title}</a>: {p.data.tagline}
+          <a href={e.href}>{e.title}</a>: {e.tagline}
         </li>
       ))
     }
   </ul>
+  {district.slug === 'market' && <p class="soon">A few stalls are still shuttered: more hobbies coming soon.</p>}
 </Base>
+
+<style>
+  .soon {
+    color: var(--muted);
+  }
+</style>

@@ -1,0 +1,13 @@
+{
+  "source": "manual",
+  "updated": "2026-12-12",
+  "level": "N5",
+  "goal": "Placeholder: e.g. pass JLPT N4",
+  "stats": [
+    { "id": "kanji", "label": "Kanji learned", "labelJa": "漢字", "value": 0 },
+    { "id": "vocab", "label": "Vocabulary learned", "labelJa": "語彙", "value": 0 },
+    { "id": "grammar", "label": "Grammar points", "labelJa": "文法", "value": 0 },
+    { "id": "streak", "label": "Study streak (days)", "labelJa": "連続学習", "value": 0 }
+  ],
+  "studying": ["Placeholder: current textbook or course"]
+}

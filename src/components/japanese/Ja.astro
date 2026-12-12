@@ -1,0 +1,52 @@
+---
+/**
+ * Bilingual sign text (docs/DESIGN.md §4.1): Japanese, with the English shown
+ * on hover/focus. Both are in the DOM, so screen readers get the gloss too.
+ */
+import { sign } from '../../data/japanese';
+
+interface Props {
+  /** Sign id from src/data/japanese/signage.json. */
+  id: string;
+  class?: string;
+}
+const { id, class: className } = Astro.props;
+const s = sign[id];
+if (!s) throw new Error(`Unknown sign id "${id}" (src/data/japanese/signage.json)`);
+---
+
+<span class:list={['ja', className]} tabindex="0">
+  <span lang="ja">{s.ja}</span>
+  <span class="gloss">{s.en}</span>
+</span>
+
+<style>
+  .ja {
+    position: relative;
+    display: inline-block;
+    cursor: help;
+  }
+  .gloss {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    transform: translateX(-50%);
+    padding: 0.15rem 0.5rem;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-family: var(--font-body);
+    letter-spacing: normal;
+    color: var(--text);
+    background: #07060df0;
+    border: 1px solid #ffffff2a;
+    border-radius: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+    z-index: 5;
+  }
+  .ja:hover .gloss,
+  .ja:focus-visible .gloss {
+    opacity: 1;
+  }
+</style>

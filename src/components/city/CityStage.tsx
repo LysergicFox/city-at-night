@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { CityLayout } from '../../data/layout';
+import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import { detectQuality, type QualityTier } from '../../lib/quality';
 import { routeOf } from '../../lib/url';
 
@@ -21,7 +22,7 @@ function currentRoute(): string {
  * alive across page navigations, so the camera can fly between routes instead of
  * reloading the city.
  */
-export default function CityStage({ layout }: { layout: CityLayout }) {
+export default function CityStage({ layout, japanese }: { layout: CityLayout; japanese: JapaneseBuildingData }) {
   const [tier, setTier] = useState<QualityTier | null>(null);
   const [route, setRoute] = useState<string>('');
 
@@ -44,7 +45,7 @@ export default function CityStage({ layout }: { layout: CityLayout }) {
   if (!tier || tier === 'low') return null;
   return (
     <Suspense fallback={null}>
-      <CityScene layout={layout} route={route} tier={tier} />
+      <CityScene layout={layout} japanese={japanese} route={route} tier={tier} />
     </Suspense>
   );
 }

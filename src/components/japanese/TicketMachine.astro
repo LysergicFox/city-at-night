@@ -1,0 +1,187 @@
+---
+/**
+ * The izakaya's ticket machine (食券機), HTML version. CSS-only: each button is
+ * a radio label, and the checked radio "prints" its ticket into the tray, so it
+ * works with JS off. The 3D machine presses these same radios (id ticket-<word>).
+ */
+import Ja from './Ja.astro';
+import { menuWords, type JapaneseWord } from '../../data/japanese';
+
+interface Props {
+  words: JapaneseWord[];
+}
+const items = menuWords(Astro.props.words);
+// One rule per word: the checked radio reveals its ticket and lights its button.
+const perWordCss = items
+  .map(
+    (w) =>
+      `#ticket-${w.id}:checked~.tray [data-ticket="${w.id}"]{display:block}` +
+      `#ticket-${w.id}:checked~.buttons label[for="ticket-${w.id}"]{background:#ffd9a0}`,
+  )
+  .join('');
+---
+
+<section class="machine" aria-labelledby="machine-title">
+  <h3 id="machine-title" class="machine-title">
+    <Ja id="ticket-machine" /> <small>ticket machine</small>
+  </h3>
+
+  {items.map((w) => <input type="radio" name="ticket" id={`ticket-${w.id}`} class="ticket-radio" />)}
+
+  <div class="buttons" role="group" aria-label="Menu">
+    {
+      items.map((w, i) => (
+        <label for={`ticket-${w.id}`} class="btn" lang="ja">
+          <span class="num">{String(i + 1).padStart(2, '0')}</span>
+          {w.text}
+        </label>
+      ))
+    }
+  </div>
+
+  <p class="hint"><Ja id="ticket-hint" /></p>
+
+  <div class="tray" aria-live="polite">
+    {
+      items.map((w, i) => (
+        <div class="ticket" data-ticket={w.id}>
+          <p class="t-head">
+            <span>食券</span>
+            <span>No. {String(i + 1).padStart(3, '0')}</span>
+          </p>
+          <p class="t-word" lang="ja">{w.text}</p>
+          <p class="t-reading" lang="ja">{w.reading}</p>
+          <p class="t-meaning">{w.meaning}</p>
+          {w.note && <p class="t-note">{w.note}</p>}
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .machine {
+    margin: 1.5rem 0;
+    padding: 1rem;
+    border-radius: 10px;
+    background: linear-gradient(#2a2f3a, #1b1f28);
+    border: 1px solid #ffffff22;
+  }
+  .machine-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+    color: var(--neon-market-warm);
+  }
+  .machine-title small {
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-left: 0.25rem;
+  }
+  .ticket-radio {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+  }
+  .btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.5rem 0.25rem;
+    border-radius: 6px;
+    background: #f4efe6;
+    color: #2a1d14;
+    font-size: 1rem;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #b9ad9a;
+    transition:
+      transform 0.08s,
+      box-shadow 0.08s;
+  }
+  .btn:hover {
+    background: #fff8ec;
+  }
+  .btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #b9ad9a;
+  }
+  .num {
+    font-size: 0.65rem;
+    color: #8a7a66;
+  }
+  .hint {
+    margin: 0.6rem 0 0.4rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .tray {
+    min-height: 1rem;
+    padding: 0.4rem;
+    border-radius: 6px;
+    background: #0b0d12;
+    border: 1px solid #ffffff14;
+  }
+  .ticket {
+    display: none;
+    margin: 0 auto;
+    max-width: 14rem;
+    padding: 0.6rem 0.8rem;
+    background: #fffdf6;
+    color: #2a1d14;
+    border-radius: 3px;
+    text-align: center;
+    border-top: 2px dashed #c9bda8;
+    border-bottom: 2px dashed #c9bda8;
+  }
+  .ticket p {
+    margin: 0.1rem 0;
+  }
+  .t-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: #8a7a66;
+  }
+  .t-word {
+    font-size: 2rem;
+  }
+  .t-reading {
+    color: #b8432a;
+  }
+  .t-note {
+    font-size: 0.75rem;
+    color: #6b5c4a;
+  }
+  .ticket-radio:focus-visible ~ .buttons {
+    outline: 2px solid var(--neon-market-warm);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+</style>
+
+<style is:global>
+  /* Print animation whenever a ticket appears. */
+  .ticket-radio:checked ~ .tray .ticket {
+    animation: ticket-print 0.5s ease-out;
+  }
+  @keyframes ticket-print {
+    from {
+      transform: translateY(-40%);
+      opacity: 0;
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      transform: none;
+      opacity: 1;
+      clip-path: inset(0 0 0 0);
+    }
+  }
+</style>
+
+<style is:inline set:html={perWordCss}></style>

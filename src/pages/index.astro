@@ -6,6 +6,7 @@ import { site } from '../data/site';
 import { url } from '../lib/url';
 
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+const interests = (await getCollection('interests')).sort((a, b) => a.data.order - b.data.order);
 ---
 
 <Base>
@@ -38,6 +39,20 @@ const projects = (await getCollection('projects')).sort((a, b) => a.data.order -
             {p.data.title}
           </a>
           : {p.data.tagline}
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>Interests</h2>
+  <ul>
+    {
+      interests.map((i) => (
+        <li>
+          <a href={url(`interests/${i.id}`)} style={`color:${districtBySlug.market.neon}`}>
+            {i.data.title}
+          </a>
+          : {i.data.tagline}
         </li>
       ))
     }

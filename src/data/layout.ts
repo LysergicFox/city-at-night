@@ -25,7 +25,7 @@ export interface JobInput {
 
 export interface Block {
   id: string;
-  kind: 'project' | 'job' | 'payphone';
+  kind: 'project' | 'job' | 'payphone' | 'interest' | 'stall';
   label: string;
   sublabel: string;
   /** Site-relative route (no base), e.g. 'projects/kindred'. */
@@ -49,7 +49,22 @@ export interface CityLayout {
 
 const JOB_SPACING = 7;
 
-export function buildLayout(projects: ProjectInput[], jobs: JobInput[]): CityLayout {
+export interface InterestInput {
+  id: string;
+  title: string;
+  tagline: string;
+  order: number;
+  draft: boolean;
+}
+
+/** Footprint of a two-floor hobby building (the interior is built to fit it). */
+export const INTEREST_BUILDING = { w: 7, d: 8, h: 7.4 };
+
+export function buildLayout(
+  projects: ProjectInput[],
+  jobs: JobInput[],
+  interests: InterestInput[] = [],
+): CityLayout {
   const blocks: Block[] = [];
   const downtown = districtBySlug.downtown;
 
@@ -95,7 +110,7 @@ export function buildLayout(projects: ProjectInput[], jobs: JobInput[]): CityLay
 
   // Districts: projects clustered around each district centre.
   for (const district of districts) {
-    if (district.slug === 'downtown') continue;
+    if (district.slug === 'downtown' || district.slug === 'market') continue;
     const inDistrict = projects
       .filter((p) => p.district === district.slug)
       .sort((a, b) => a.order - b.order);
@@ -118,6 +133,44 @@ export function buildLayout(projects: ProjectInput[], jobs: JobInput[]): CityLay
     });
   }
 
+  // Night market: hobby buildings in a row facing the market street (+z),
+  // then shuttered stalls reserved for future hobbies (docs/DESIGN.md §3).
+  const market = districtBySlug.market;
+  const sortedInterests = [...interests].sort((a, b) => a.order - b.order);
+  sortedInterests.forEach((interest, i) => {
+    blocks.push({
+      id: `interest-${interest.id}`,
+      kind: 'interest',
+      label: interest.title,
+      sublabel: interest.tagline,
+      route: `interests/${interest.id}`,
+      district: 'market',
+      neon: market.neon,
+      x: market.center.x + i * (INTEREST_BUILDING.w + 2),
+      z: market.center.z,
+      ...INTEREST_BUILDING,
+      draft: interest.draft,
+    });
+  });
+  const stallStart = market.center.x + sortedInterests.length * (INTEREST_BUILDING.w + 2) - 1;
+  for (let i = 0; i < 3; i++) {
+    blocks.push({
+      id: `stall-${i}`,
+      kind: 'stall',
+      label: 'Coming soon',
+      sublabel: 'A future hobby',
+      route: 'districts/market',
+      district: 'market',
+      neon: market.neon,
+      x: stallStart + i * 3.4,
+      z: market.center.z + 2,
+      w: 2.8,
+      d: 2.6,
+      h: 2.8,
+      draft: true,
+    });
+  }
+
   return {
     blocks,
     districts: districts.map((d) => ({
@@ -133,16 +186,28 @@ export function buildLayout(projects: ProjectInput[], jobs: JobInput[]): CityLay
 }
 
 /** Camera focus for a site-relative route; null means the isometric overview. */
-export function focusFor(layout: CityLayout, route: string): { x: number; z: number; h: number } | null {
+export function focusFor(
+  layout: CityLayout,
+  route: string,
+): { x: number; z: number; h: number; /** Camera distance in front; default 13. */ dist?: number } | null {
   const path = route.split('#')[0];
   if (!path) return null;
-  const block = layout.blocks.find((b) => b.route.split('#')[0] === path && b.kind !== 'job');
+  const block = layout.blocks.find(
+    (b) => b.route.split('#')[0] === path && b.kind !== 'job' && b.kind !== 'stall',
+  );
   if (block) return { x: block.x, z: block.z, h: block.h };
   if (path === 'resume') return { x: layout.mainStreet.x0, z: 0, h: 4 };
   const districtMatch = path.match(/^districts\/(.+)$/);
   if (districtMatch) {
     const d = layout.districts.find((dd) => dd.slug === districtMatch[1]);
-    if (d) return { x: d.x, z: d.z, h: 6 };
+    if (d) {
+      // Frame what's actually built there, not just the nominal centre.
+      const inside = layout.blocks.filter((b) => b.district === d.slug);
+      if (inside.length === 0) return { x: d.x, z: d.z, h: 6 };
+      const xs = inside.flatMap((b) => [b.x - b.w / 2, b.x + b.w / 2]);
+      const span = Math.max(...xs) - Math.min(...xs);
+      return { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: d.z, h: 6, dist: Math.min(22, Math.max(13, span)) };
+    }
   }
   return null;
 }

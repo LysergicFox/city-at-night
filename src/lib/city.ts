@@ -5,6 +5,7 @@ import { buildLayout, type CityLayout } from '../data/layout';
 export async function loadCity(): Promise<CityLayout> {
   const projects = await getCollection('projects');
   const jobs = await getCollection('jobs');
+  const interests = await getCollection('interests');
   return buildLayout(
     projects.map((p) => ({
       id: p.id,
@@ -20,6 +21,13 @@ export async function loadCity(): Promise<CityLayout> {
       org: j.data.org,
       order: j.data.order,
       draft: j.data.draft,
+    })),
+    interests.map((i) => ({
+      id: i.id,
+      title: i.data.title,
+      tagline: i.data.tagline,
+      order: i.data.order,
+      draft: i.data.draft,
     })),
   );
 }

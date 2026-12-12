@@ -1,0 +1,105 @@
+---
+/**
+ * A hobby building in the night market. The sections mirror the 3D scroll path
+ * (docs/DESIGN.md §4.1): outside → izakaya (ground floor) → study loft.
+ */
+import Base from '../../layouts/Base.astro';
+import { getCollection, render } from 'astro:content';
+import { districtBySlug } from '../../data/districts';
+import { url } from '../../lib/url';
+import { loadJapanese } from '../../lib/japanese';
+import Ja from '../../components/japanese/Ja.astro';
+import KanjiSign from '../../components/japanese/KanjiSign.astro';
+import TicketMachine from '../../components/japanese/TicketMachine.astro';
+import StudyStats from '../../components/japanese/StudyStats.astro';
+
+export async function getStaticPaths() {
+  const interests = await getCollection('interests');
+  return interests.map((interest) => ({ params: { slug: interest.id }, props: { interest } }));
+}
+
+const { interest } = Astro.props;
+const { Content } = await render(interest);
+const market = districtBySlug.market;
+const isJapanese = interest.id === 'japanese';
+const japanese = isJapanese ? await loadJapanese() : null;
+---
+
+<Base title={interest.data.title} description={interest.data.tagline}>
+  <p><a href={url('districts/market')} style={`color:${market.neon}`}>← {market.name}</a></p>
+
+  {
+    isJapanese && japanese ? (
+      <>
+        <section class="floor" data-floor="outside">
+          <p class="shop-sign">
+            <Ja id="shop" />
+          </p>
+          <h1>{interest.data.title}</h1>
+          <p>{interest.data.tagline}</p>
+          {interest.data.since && <p class="since">Studying since {interest.data.since}</p>}
+          <p class="noren">
+            <Ja id="noren" />
+          </p>
+        </section>
+
+        <section class="floor" data-floor="izakaya">
+          <h2>The izakaya</h2>
+          <p>Downstairs is for playing with the language. Every sign here is bilingual: hover one for the English.</p>
+          <KanjiSign words={japanese.words} />
+          <TicketMachine words={japanese.words} />
+        </section>
+
+        <section class="floor" data-floor="loft">
+          <h2>
+            <Ja id="loft" />
+          </h2>
+          <p>Upstairs is where the actual studying happens.</p>
+          <StudyStats />
+          <div class="writeup">
+            <Content />
+          </div>
+        </section>
+      </>
+    ) : (
+      <>
+        <h1>{interest.data.title}</h1>
+        <p>{interest.data.tagline}</p>
+        <Content />
+      </>
+    )
+  }
+</Base>
+
+<style>
+  .floor {
+    padding: 1rem 0 3rem;
+  }
+  html[data-quality='high'] .floor,
+  html[data-quality='medium'] .floor {
+    /* Leave room to scroll so the camera path has time to move between floors. */
+    min-height: 90vh;
+  }
+  .shop-sign {
+    margin: 0;
+    font-size: 2rem;
+    color: var(--neon-market);
+    text-shadow: 0 0 14px #ff5a3699;
+    letter-spacing: 0.1em;
+  }
+  .noren {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.4rem 1rem;
+    background: #1c2a4a;
+    color: #f4efe6;
+    border-radius: 2px 2px 8px 8px;
+  }
+  .since {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  h2 {
+    color: var(--neon-market-warm);
+  }
+</style>

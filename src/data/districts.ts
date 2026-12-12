@@ -5,7 +5,7 @@
  * Coordinates are world units on the ground plane: x runs along main street
  * (dusk at low x → late night at high x), z is across it (negative = "north").
  */
-export type DistrictSlug = 'downtown' | 'apps' | 'arcade' | 'security';
+export type DistrictSlug = 'downtown' | 'apps' | 'arcade' | 'security' | 'market';
 
 export interface District {
   slug: DistrictSlug;
@@ -46,7 +46,20 @@ export const districts: District[] = [
     neon: '#39ff88',
     center: { x: 16, z: 14 },
   },
+  {
+    // Interests & hobbies (docs/DESIGN.md §3, night market).
+    slug: 'market',
+    name: 'Night Market',
+    tagline: 'Interests & hobbies',
+    neon: '#ff5a36',
+    // South edge of the city: open ground in front, so street-level shots
+    // aren't blocked by main street.
+    center: { x: 1, z: 28 },
+  },
 ];
+
+/** Secondary warm accent for the night market (lantern glow). */
+export const MARKET_WARM = '#ffb347';
 
 export const districtBySlug = Object.fromEntries(districts.map((d) => [d.slug, d])) as Record<
   DistrictSlug,

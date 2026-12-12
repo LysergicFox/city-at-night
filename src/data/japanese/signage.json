@@ -1,0 +1,12 @@
+[
+  { "id": "shop", "ja": "ことば屋", "en": "Kotoba-ya: the word shop", "reviewed": false },
+  { "id": "noren", "ja": "いらっしゃいませ", "en": "Welcome in!", "reviewed": false },
+  { "id": "kanji-sign", "ja": "今日の漢字", "en": "Kanji of the day", "reviewed": false },
+  { "id": "ticket-machine", "ja": "食券", "en": "Meal tickets", "reviewed": false },
+  { "id": "ticket-hint", "ja": "ボタンを押してください", "en": "Please press a button", "reviewed": false },
+  { "id": "loft", "ja": "二階・勉強部屋", "en": "Second floor: study room", "reviewed": false },
+  { "id": "stats", "ja": "勉強の記録", "en": "Study record", "reviewed": false },
+  { "id": "open", "ja": "営業中", "en": "Open for business", "reviewed": false },
+  { "id": "market", "ja": "夜市", "en": "Night market", "reviewed": false },
+  { "id": "closed", "ja": "準備中", "en": "Getting ready (closed)", "reviewed": false }
+]

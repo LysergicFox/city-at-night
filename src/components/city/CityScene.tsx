@@ -1,21 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, MeshReflectorMaterial } from '@react-three/drei';
+import { MeshReflectorMaterial } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { focusFor, type Block, type CityLayout } from '../../data/layout';
+import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { QualityTier } from '../../lib/quality';
-import { url } from '../../lib/url';
+import { hash, mulberry32, windowTexture } from './textures';
+import { Label } from './Label';
+import { JapaneseBuilding } from './JapaneseBuilding';
+import { NightMarket } from './NightMarket';
+import { JAPANESE_PATH, JAPANESE_SECTIONS, samplePath, sectionProgress } from './paths';
 
 /**
- * Placeholder 3D city (docs/DESIGN.md §2–§4): procedural buildings, neon signs,
- * one continuous camera that swoops from an isometric-style overview down to
- * street level, and a dusk→late-night sky driven by scrolling main street.
- * Unique per-project interiors replace the street-level view later.
+ * The 3D city (docs/DESIGN.md §2–§4): procedural buildings, neon signs, one
+ * continuous camera that swoops from an isometric-style overview down to
+ * street level, a dusk→late-night sky driven by scrolling main street, and
+ * scroll-driven walks through building interiors.
  */
 
 interface Props {
   layout: CityLayout;
+  japanese: JapaneseBuildingData;
   route: string;
   tier: Exclude<QualityTier, 'low'>;
 }
@@ -26,7 +32,12 @@ const OVERVIEW_OFFSET = new THREE.Vector3(70, 70, 70);
 /** World direction that points screen-right from the overview camera. */
 const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 
-export default function CityScene({ layout, route, tier }: Props) {
+/** Interiors with a scroll path, by route. */
+const INTERIORS: Record<string, { blockId: string; path: typeof JAPANESE_PATH; sections: typeof JAPANESE_SECTIONS }> = {
+  'interests/japanese': { blockId: 'interest-japanese', path: JAPANESE_PATH, sections: JAPANESE_SECTIONS },
+};
+
+export default function CityScene({ layout, japanese, route, tier }: Props) {
   const high = tier === 'high';
   // Labels portal into a stable element: drei's <Html> otherwise re-creates its
   // React root when the event system connects after mount.
@@ -44,34 +55,41 @@ export default function CityScene({ layout, route, tier }: Props) {
         transition: 'opacity 1.2s ease',
       }}
     >
-    <Canvas
-      dpr={high ? [1, 2] : [1, 1.5]}
-      gl={{ antialias: high, powerPreference: 'high-performance' }}
-      camera={{ position: [60, 60, 60], fov: 22, near: 0.1, far: 500 }}
-      aria-hidden="true"
-    >
-      <color attach="background" args={[NIGHT.getHex()]} />
-      <fog attach="fog" args={[NIGHT.getHex(), 40, 160]} />
-      <ambientLight intensity={0.15} />
-      <hemisphereLight args={['#6b4cff', '#0a0614', 0.35]} />
-      {layout.districts.map((d) => (
-        <pointLight key={d.slug} position={[d.x, 10, d.z]} color={d.neon} intensity={60} distance={30} />
-      ))}
+      <Canvas
+        dpr={high ? [1, 2] : [1, 1.5]}
+        gl={{ antialias: high, powerPreference: 'high-performance' }}
+        camera={{ position: [60, 60, 60], fov: 22, near: 0.05, far: 500 }}
+        aria-hidden="true"
+      >
+        <color attach="background" args={[NIGHT.getHex()]} />
+        <fog attach="fog" args={[NIGHT.getHex(), 40, 160]} />
+        <ambientLight intensity={0.15} />
+        <hemisphereLight args={['#6b4cff', '#0a0614', 0.35]} />
+        {layout.districts.map((d) => (
+          <pointLight key={d.slug} position={[d.x, 10, d.z]} color={d.neon} intensity={60} distance={30} />
+        ))}
 
-      <Ground high={high} layout={layout} />
-      <FillerCity layout={layout} count={high ? 220 : 110} />
-      {layout.blocks.map((b) => (
-        <HeroBlock key={b.id} block={b} showLabel={overview} labelLayer={labelLayer} />
-      ))}
+        <Ground high={high} layout={layout} />
+        <FillerCity layout={layout} count={high ? 220 : 110} />
+        {layout.blocks.map((b) => {
+          if (b.id === 'interest-japanese') {
+            return (
+              <JapaneseBuilding key={b.id} block={b} data={japanese} showLabel={overview} labelLayer={labelLayer} />
+            );
+          }
+          if (b.kind === 'stall') return null; // drawn by NightMarket
+          return <HeroBlock key={b.id} block={b} showLabel={overview} labelLayer={labelLayer} />;
+        })}
+        <NightMarket layout={layout} sign={japanese.sign} />
 
-      <CameraRig layout={layout} route={route} />
-      <ReadySignal onReady={() => setReady(true)} />
+        <CameraRig layout={layout} route={route} />
+        <ReadySignal onReady={() => setReady(true)} />
 
-      <EffectComposer multisampling={high ? 4 : 0}>
-        <Bloom mipmapBlur intensity={high ? 1.3 : 0.9} luminanceThreshold={0.55} />
-      </EffectComposer>
-    </Canvas>
-    <div ref={labelLayer} className="city-labels" />
+        <EffectComposer multisampling={high ? 4 : 0}>
+          <Bloom mipmapBlur intensity={high ? 1.3 : 0.9} luminanceThreshold={0.55} />
+        </EffectComposer>
+      </Canvas>
+      <div ref={labelLayer} className="city-labels" />
     </div>
   );
 }
@@ -123,8 +141,24 @@ function CameraRig({ layout, route }: { layout: CityLayout; route: string }) {
     const cam = camera as THREE.PerspectiveCamera;
     let fov = 22;
     let night = 0.75;
+    // Interiors follow scroll tightly; long flights between places ease in.
+    let rate = 2.2;
 
-    if (path === 'resume') {
+    const interior = INTERIORS[path];
+    const interiorBlock = interior && layout.blocks.find((b) => b.id === interior.blockId);
+
+    if (interior && interiorBlock) {
+      // Walk through the building: scroll position → keyframed path.
+      const t = sectionProgress(interior.sections);
+      fov = samplePath(interior.path, t, goalPos, goalLook);
+      goalPos.x += interiorBlock.x;
+      goalPos.z += interiorBlock.z;
+      goalLook.x += interiorBlock.x;
+      goalLook.z += interiorBlock.z;
+      night = 0.9;
+      // Once inside, track closely so the camera doesn't cut through walls.
+      if (cam.position.distanceTo(goalPos) < 6) rate = 6;
+    } else if (path === 'resume') {
       // Walk main street: scroll position = career progress = time of night.
       const p = scrollProgress();
       const x = THREE.MathUtils.lerp(layout.mainStreet.x0, layout.mainStreet.x1, p);
@@ -137,8 +171,11 @@ function CameraRig({ layout, route }: { layout: CityLayout; route: string }) {
       if (focus) {
         // Street level, in front of the storefront. On wide screens, shift the
         // framing so the building sits left of the content panel.
-        const shift = size.width > 700 ? 4 : 0;
-        goalPos.set(focus.x + shift, 2.2, focus.z + 13);
+        const dist = focus.dist ?? 13;
+        const shift = size.width > 700 ? Math.min(4, dist * 0.15) : 0;
+        // Wider shots (whole districts) rise to look down over nearer buildings.
+        const height = 2.2 + Math.max(0, dist - 13) * 0.7;
+        goalPos.set(focus.x + shift, height, focus.z + dist);
         goalLook.set(focus.x + shift, Math.min(focus.h * 0.45, 4), focus.z);
         fov = 50;
         night = 0.9;
@@ -152,7 +189,7 @@ function CameraRig({ layout, route }: { layout: CityLayout; route: string }) {
       }
     }
 
-    const k = 1 - Math.exp(-dt * 2.2);
+    const k = 1 - Math.exp(-dt * rate);
     cam.position.lerp(goalPos, k);
     look.current.lerp(goalLook, k);
     cam.lookAt(look.current);
@@ -211,31 +248,6 @@ function Ground({ high, layout }: { high: boolean; layout: CityLayout }) {
 }
 
 /* ---------------------------------------------------------------- buildings */
-
-function windowTexture(seed: number, repeatX = 1, repeatY = 1): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, c.width, c.height);
-  const rand = mulberry32(seed);
-  for (let y = 2; y < c.height - 2; y += 4) {
-    for (let x = 2; x < c.width - 2; x += 4) {
-      if (rand() < 0.35) {
-        const v = 120 + Math.floor(rand() * 135);
-        g.fillStyle = `rgb(${v},${Math.floor(v * 0.85)},${Math.floor(v * 0.6)})`;
-        g.fillRect(x, y, 2, 2);
-      }
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeatX, repeatY);
-  return tex;
-}
 
 interface HeroProps {
   block: Block;
@@ -302,34 +314,6 @@ function HeroBlock({ block: b, showLabel, labelLayer }: HeroProps) {
   );
 }
 
-interface LabelProps {
-  block: Block;
-  y: number;
-  visible: boolean;
-  portal: React.RefObject<HTMLDivElement>;
-}
-
-/**
- * Overview labels: the recruiter skim, rendered as real (clickable) HTML.
- * Always mounted and faded via CSS, so navigating doesn't churn React roots.
- */
-function Label({ block: b, y, visible, portal }: LabelProps) {
-  return (
-    <Html position={[0, y, 0]} center zIndexRange={[10, 0]} portal={portal}>
-      <a
-        className={`city-label${visible ? '' : ' is-hidden'}`}
-        href={url(b.route)}
-        tabIndex={-1}
-        aria-hidden={!visible}
-        style={{ '--neon': b.neon } as React.CSSProperties}
-      >
-        <strong>{b.label}</strong>
-        <span>{b.sublabel}</span>
-      </a>
-    </Html>
-  );
-}
-
 function FillerCity({ layout, count }: { layout: CityLayout; count: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const windows = useMemo(() => windowTexture(7), []);
@@ -341,8 +325,15 @@ function FillerCity({ layout, count }: { layout: CityLayout; count: number }) {
     const m = new THREE.Matrix4();
     const occupied = (x: number, z: number, r: number) =>
       (Math.abs(z) < 3 + r && x > layout.mainStreet.x0 - 2 && x < layout.mainStreet.x1 + 2) ||
-      // Keep a plaza around each hero building so it reads clearly.
-      layout.blocks.some((b) => Math.abs(b.x - x) < b.w / 2 + r + 3 && Math.abs(b.z - z) < b.d / 2 + r + 5);
+      // Keep a plaza around each hero building so it reads clearly; the market
+      // street in front of each district needs room too.
+      layout.blocks.some((b) => {
+        if (Math.abs(b.x - x) >= b.w / 2 + r + 3) return false;
+        // Market buildings are seen from the south (+z), so keep a long
+        // corridor clear in front of them for the street-level cameras.
+        if (b.district === 'market') return z > b.z - b.d / 2 - r - 3 && z < b.z + 26 + r;
+        return Math.abs(b.z - z) < b.d / 2 + r + 7;
+      });
 
     let placed = 0;
     for (let tries = 0; placed < count && tries < count * 20; tries++) {
@@ -368,22 +359,4 @@ function FillerCity({ layout, count }: { layout: CityLayout; count: number }) {
       <meshStandardMaterial color="#0a0812" emissive="#ffffff" emissiveMap={windows} emissiveIntensity={0.45} />
     </instancedMesh>
   );
-}
-
-/* ---------------------------------------------------------------- utils */
-
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0;
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
 }

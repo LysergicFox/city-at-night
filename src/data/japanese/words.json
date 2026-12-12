@@ -1,0 +1,20 @@
+[
+  { "id": "mizu", "type": "kanji", "text": "水", "reading": "みず", "meaning": "water", "jlpt": "N5", "menu": true },
+  { "id": "hi", "type": "kanji", "text": "火", "reading": "ひ", "meaning": "fire", "jlpt": "N5" },
+  { "id": "yama", "type": "kanji", "text": "山", "reading": "やま", "meaning": "mountain", "jlpt": "N5" },
+  { "id": "hon", "type": "kanji", "text": "本", "reading": "ほん", "meaning": "book; origin", "jlpt": "N5" },
+  { "id": "yoru", "type": "kanji", "text": "夜", "reading": "よる", "meaning": "night", "jlpt": "N4" },
+  { "id": "machi", "type": "kanji", "text": "町", "reading": "まち", "meaning": "town", "jlpt": "N5" },
+  { "id": "hikari", "type": "kanji", "text": "光", "reading": "ひかり", "meaning": "light", "jlpt": "N4" },
+  { "id": "ame", "type": "kanji", "text": "雨", "reading": "あめ", "meaning": "rain", "jlpt": "N5" },
+  { "id": "ocha", "type": "word", "text": "お茶", "reading": "おちゃ", "meaning": "green tea", "jlpt": "N5", "menu": true },
+  { "id": "gohan", "type": "word", "text": "ご飯", "reading": "ごはん", "meaning": "rice; a meal", "jlpt": "N5", "menu": true },
+  { "id": "ramen", "type": "word", "text": "ラーメン", "reading": "らーめん", "meaning": "ramen", "menu": true },
+  { "id": "gyoza", "type": "word", "text": "餃子", "reading": "ぎょうざ", "meaning": "dumplings", "menu": true },
+  { "id": "yakitori", "type": "word", "text": "焼き鳥", "reading": "やきとり", "meaning": "grilled chicken skewers", "menu": true },
+  { "id": "edamame", "type": "word", "text": "枝豆", "reading": "えだまめ", "meaning": "edamame", "menu": true },
+  { "id": "sakana", "type": "word", "text": "魚", "reading": "さかな", "meaning": "fish", "jlpt": "N5", "menu": true },
+  { "id": "kohi", "type": "word", "text": "コーヒー", "reading": "こーひー", "meaning": "coffee", "jlpt": "N5", "menu": true },
+  { "id": "benkyou", "type": "word", "text": "勉強", "reading": "べんきょう", "meaning": "study", "jlpt": "N5" },
+  { "id": "kotoba", "type": "word", "text": "言葉", "reading": "ことば", "meaning": "word; language", "jlpt": "N4" }
+]
