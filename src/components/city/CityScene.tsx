@@ -35,7 +35,7 @@ interface Props {
   japanese: JapaneseBuildingData;
   route: string;
   tier: Exclude<QualityTier, 'low'>;
-  /** Cinematic pass (?fx=1, src/lib/fx.ts). */
+  /** Cinematic pass (default on; ?fx=0 turns it off, src/lib/fx.ts). */
   fx: boolean;
 }
 
@@ -139,8 +139,9 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
             <></>
           )}
           <Bloom mipmapBlur intensity={fx ? 1.6 : high ? 1.3 : 0.9} luminanceThreshold={fx ? 0.6 : 0.55} />
-          {fx && high && !overview ? (
-            <DepthOfField ref={dof} target={[0, 0, 0]} worldFocusRange={inside ? 3 : 30} bokehScale={inside ? 2.5 : 1.5} />
+          {/* Street views only: indoors the rooms are too shallow and it just softens everything. */}
+          {fx && high && !overview && !inside ? (
+            <DepthOfField ref={dof} target={[0, 0, 0]} worldFocusRange={30} bokehScale={1.5} />
           ) : (
             <></>
           )}

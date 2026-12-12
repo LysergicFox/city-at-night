@@ -5,7 +5,7 @@ import { Effect } from 'postprocessing';
 import * as THREE from 'three';
 
 /**
- * The cinematic rendering pass (enabled with ?fx=1, see src/lib/fx.ts):
+ * The cinematic rendering pass (on by default, ?fx=0 to disable; see src/lib/fx.ts):
  * shared flags, height fog, a colour grade, a neon environment map, and
  * cheap volumetric-looking light beams and light pools.
  */

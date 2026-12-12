@@ -1,7 +1,7 @@
 /**
- * Cinematic rendering pass, behind a flag while it's being evaluated.
+ * Cinematic rendering pass: on by default on the 3D tiers.
  *
- *   ?fx=1  turn it on    ?fx=0  turn it off
+ *   ?fx=0  turn it off    ?fx=1  turn it back on
  *
  * The choice is remembered (localStorage), so it survives client-side
  * navigation. Once a visitor has used the flag, the HUD shows an FX toggle so
@@ -14,9 +14,13 @@ export interface FxState {
   comparing: boolean;
 }
 
-const KEY = 'city-fx';
+// v2: fx became the default, so choices saved while it was opt-in are dropped.
+const KEY = 'city-fx-v2';
 
 export function detectFx(): FxState {
+  try {
+    localStorage.removeItem('city-fx');
+  } catch {}
   const q = new URLSearchParams(location.search).get('fx');
   if (q === '1' || q === '0') {
     try {
@@ -28,5 +32,5 @@ export function detectFx(): FxState {
     const stored = localStorage.getItem(KEY);
     if (stored === '1' || stored === '0') return { on: stored === '1', comparing: true };
   } catch {}
-  return { on: false, comparing: false };
+  return { on: true, comparing: false };
 }
