@@ -16,7 +16,8 @@ import * as THREE from 'three';
 import { focusFor, type Block, type CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { QualityTier } from '../../lib/quality';
-import { hash, mulberry32, windowTexture } from './textures';
+import { hash, windowTexture } from './textures';
+import { DenseCity } from './density';
 import { Label } from './Label';
 import { JapaneseBuilding } from './JapaneseBuilding';
 import { NightMarket } from './NightMarket';
@@ -110,7 +111,7 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
 
         <Ground high={high} layout={layout} wet={fx} />
         {fx && <Rain target={lookTarget} inside={inside} high={high} />}
-        <FillerCity layout={layout} count={high ? 220 : 110} />
+        <DenseCity layout={layout} count={high ? 220 : 110} high={high} />
         {layout.blocks.map((b) => {
           if (b.id === 'interest-japanese') {
             return (
@@ -434,51 +435,4 @@ function SignSpill({ color, width, depth }: { color: string; width: number; dept
   const { on } = useContext(FxContext);
   if (!on) return null;
   return <LightPool position={[0, 0.02, depth / 2 + 1.2]} size={2.4} scale={[width * 0.6, 1.1]} color={color} opacity={0.55} />;
-}
-
-function FillerCity({ layout, count }: { layout: CityLayout; count: number }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const windows = useMemo(() => windowTexture(7), []);
-
-  useEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const rand = mulberry32(1337);
-    const m = new THREE.Matrix4();
-    const occupied = (x: number, z: number, r: number) =>
-      (Math.abs(z) < 3 + r && x > layout.mainStreet.x0 - 2 && x < layout.mainStreet.x1 + 2) ||
-      // Keep a plaza around each hero building so it reads clearly; the market
-      // street in front of each district needs room too.
-      layout.blocks.some((b) => {
-        if (Math.abs(b.x - x) >= b.w / 2 + r + 3) return false;
-        // Market buildings are seen from the south (+z), so keep a long
-        // corridor clear in front of them for the street-level cameras.
-        if (b.district === 'market') return z > b.z - b.d / 2 - r - 3 && z < b.z + 26 + r;
-        return Math.abs(b.z - z) < b.d / 2 + r + 7;
-      });
-
-    let placed = 0;
-    for (let tries = 0; placed < count && tries < count * 20; tries++) {
-      const x = (rand() - 0.5) * 110;
-      const z = (rand() - 0.5) * 90;
-      const w = 2 + rand() * 3;
-      if (occupied(x, z, w / 2)) continue;
-      const h = 2 + Math.pow(rand(), 2) * 16;
-      m.compose(
-        new THREE.Vector3(x, h / 2, z),
-        new THREE.Quaternion(),
-        new THREE.Vector3(w, h, 2 + rand() * 3),
-      );
-      mesh.setMatrixAt(placed++, m);
-    }
-    mesh.count = placed;
-    mesh.instanceMatrix.needsUpdate = true;
-  }, [layout, count]);
-
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, count]}>
-      <boxGeometry />
-      <meshStandardMaterial color="#0a0812" emissive="#ffffff" emissiveMap={windows} emissiveIntensity={0.45} />
-    </instancedMesh>
-  );
 }
