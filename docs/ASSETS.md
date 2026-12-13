@@ -13,7 +13,8 @@ Models are single web-ready `.glb` files from
 The sizes below are as downloaded. Every model in `public/models` (these and the
 Blender-built ones) is since compressed in place by `npm run models:compress`
 (`tools/compress-models.mjs`): quantised, meshopt-compressed geometry, about half
-the original size. The cat is skinned and stays as downloaded. `npm run models`
+the original size. The cat is skinned and stays as downloaded. Their textures
+are left as they are (rules for all models: `docs/MODEL_GUIDELINES.md`). `npm run models`
 compresses what it exports, and drei's `useGLTF` decodes meshopt with a bundled
 decoder.
 
