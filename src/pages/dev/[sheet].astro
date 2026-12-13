@@ -1,0 +1,97 @@
+---
+/**
+ * Dev-only prop style sheets: /dev/izakaya. Not built for production
+ * (getStaticPaths returns nothing outside `astro dev`).
+ */
+import PropSheet, { type SheetItem } from '../../components/dev/PropSheet';
+
+export function getStaticPaths() {
+  if (!import.meta.env.DEV) return [];
+  return [{ params: { sheet: 'izakaya' } }];
+}
+
+const sheets: Record<string, { title: string; items: SheetItem[] }> = {
+  izakaya: {
+    title: 'Izakaya props: style sheet',
+    items: [
+      { file: 'izakaya/counter.glb', label: 'Counter module', note: 'Wood slab on steel, cyan channels, order tablets' },
+      { file: 'izakaya/stool.glb', label: 'Counter stool', note: 'Gas-lift column, light ring, taped split' },
+      { file: 'izakaya/crt_tv.glb', label: 'Hanging screen', note: 'Rain forecast, specials ticker, strapped-on router' },
+      { file: 'izakaya/ticket_machine.glb', label: 'Ticket kiosk', note: 'Ad screen, lit menu tiles, tap-to-pay, HOT sign' },
+      { file: 'izakaya/sake_shelf.glb', label: 'Sake shelf', note: 'Steel rails, printed labels, e-ink price tags' },
+      { file: 'izakaya/beer_crates.glb', label: 'Beer crates', note: 'Riveted plates, branded bottles, neon cans' },
+      { file: 'izakaya/radio_cassette.glb', label: 'Radio', note: 'Dot-matrix now-playing, glow foot, cat sticker' },
+      { file: 'izakaya/payphone.glb', label: 'Payphone', note: 'Mustard body, neon outline, glowing cord, doily' },
+    ],
+  },
+};
+const { sheet } = Astro.params;
+const { title, items } = sheets[sheet as string];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title}</title>
+    <style is:global>
+      html,
+      body {
+        margin: 0;
+        background: #0b0812;
+        color: #efe6ff;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+      main {
+        max-width: 1600px;
+        margin: 0 auto;
+        padding: 20px 24px 32px;
+      }
+      h1 {
+        font-weight: 500;
+        font-size: 20px;
+        margin: 0 0 12px;
+      }
+      .sheet {
+        position: relative;
+        width: 100%;
+      }
+      .sheet canvas {
+        display: block;
+      }
+      .labels {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        pointer-events: none;
+      }
+      .labels li {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        padding-bottom: 10px;
+        gap: 2px;
+        font-size: 13px;
+      }
+      .labels strong {
+        font-weight: 500;
+        font-size: 14px;
+      }
+      .labels span {
+        color: #a898c8;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>{title}</h1>
+      <PropSheet client:only="react" items={items} />
+    </main>
+  </body>
+</html>

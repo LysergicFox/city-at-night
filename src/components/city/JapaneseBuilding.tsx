@@ -412,39 +412,33 @@ function ExteriorClutter() {
 
 /* ------------------------------------------------------------ ground floor: izakaya */
 
+// Counter modules (tools/blender/props/izakaya/counter.py) are 1.6 m long and
+// meet the right wall's inner face (x = W - 0.18); each has two seats.
+const COUNTER_X = [-0.68, 0.92, 2.52];
+const COUNTER_Z = -1.97;
+const SEATS = COUNTER_X.flatMap((x) => [x - 0.4, x + 0.4]);
+const SLAB_Y = 1.055; // counter top
+const LEDGE_Y = 1.2; // raised pass ledge along the back of the counter
+const LEDGE_Z = -2.22;
+const FOOD_Z = -1.95; // behind the order tablets
+
 function Izakaya({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; detail: boolean }) {
   const menu = menuWords(data.words);
-  const bottles = useMemo(() => {
-    const rand = mulberry32(42);
-    const colors = ['#2f6b3a', '#7a4a16', '#d8e6e0', '#3a2a5c', '#8a2a1c'];
-    return Array.from({ length: 12 }, (_, i) => ({
-      x: -1.1 + i * 0.3 + rand() * 0.06,
-      h: 0.28 + rand() * 0.16,
-      color: colors[Math.floor(rand() * colors.length)],
-    }));
-  }, []);
 
   return (
     <group>
-      {/* Counter and stools */}
-      <Box min={[-1.3, 0, -2.35]} max={[3.0, 1.0, -1.65]} material={mats.counter} />
-      <Box min={[-1.35, 1.0, -2.4]} max={[3.05, 1.06, -1.55]} material={mats.trim} />
-      {/* Neon underglow along the counter, as in the "General" photo */}
-      <Box min={[-1.3, 0.03, -1.66]} max={[3.0, 0.07, -1.62]} material={mats.pinkNeon} />
-      <Box min={[-1.35, 0.95, -1.57]} max={[3.05, 0.99, -1.54]} material={mats.pinkNeon} />
-
-      {/* Bottle shelf behind the counter */}
-      <Box min={[-1.3, 1.22, -3.82]} max={[3.0, 1.26, -3.55]} material={mats.trim} />
-      {bottles.map((bt, i) => (
-        <mesh key={i} position={[bt.x, 1.26 + bt.h / 2, -3.68]}>
-          <cylinderGeometry args={[0.05, 0.06, bt.h, 8]} />
-          <meshStandardMaterial color={bt.color} roughness={0.2} metalness={0.1} />
-        </mesh>
-      ))}
+      {/* Stand-in counter until the Blender props load (docs/ASSETS.md) */}
+      {!detail && (
+        <>
+          <Box min={[-1.48, 0, -2.33]} max={[3.32, 1.0, -1.65]} material={mats.counter} />
+          <Box min={[-1.48, 1.0, -2.33]} max={[3.32, SLAB_Y, -1.55]} material={mats.trim} />
+          <Box min={[-1.48, 0.95, -1.57]} max={[3.32, 0.99, -1.54]} material={mats.pinkNeon} />
+        </>
+      )}
 
       <MenuPlaques words={menu.map((w) => w.text)} />
       <KanjiSign3D data={data} mats={mats} />
-      <TicketMachine3D data={data} mats={mats} />
+      <TicketMachine3D data={data} mats={mats} detail={detail} />
 
       {/* A row of paper lanterns along the ceiling, white and red */}
       {Array.from({ length: 7 }, (_, i) => (
@@ -457,10 +451,13 @@ function Izakaya({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mat
       {/* Kumiko lattice with lanterns glowing behind it, on the left wall behind the counter */}
       <KumikoWall position={[-W + 0.2, 1.75, -2.8]} rotation={[0, Math.PI / 2, 0]} width={2.3} height={3.1} />
       <pointLight position={[-1.6, 2.6, -2.4]} color={PINK} intensity={7} distance={6} decay={2} />
+      {/* Cyan spill from the counter's light channels onto the stools */}
+      <pointLight position={[0.9, 0.6, -1.2]} color="#46e8ff" intensity={2.5} distance={3.5} decay={2} />
       <FxOnly>
         <LightBeam position={[0.3, LOFT_Y - 0.2, -1.95]} length={2.3} radius={0.8} color="#ffb36b" opacity={0.2} />
         <LightBeam position={[1.8, LOFT_Y - 0.2, -1.95]} length={2.3} radius={0.8} color="#ffb36b" opacity={0.2} />
-        <LightPool position={[0.85, 0.015, -1.2]} size={2} scale={[2.4, 0.55]} color="#ff2a6a" opacity={0.6} />
+        <LightPool position={[0.92, 0.015, -1.2]} size={2} scale={[2.4, 0.55]} color="#ff2a6a" opacity={0.5} />
+        <LightPool position={[0.92, 0.015, -1.45]} size={2} scale={[2.4, 0.3]} color="#46e8ff" opacity={0.3} />
         <LightPool position={[-2.9, 0.015, -2.8]} size={2} scale={[0.5, 1.3]} color={PINK} opacity={0.4} />
       </FxOnly>
 
@@ -469,40 +466,50 @@ function Izakaya({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mat
   );
 }
 
-/** Food, stools, screens and plants (CC0 models, docs/ASSETS.md). */
+/**
+ * Furniture built in Blender (public/models/izakaya, built to scale by
+ * tools/blender), plus food, plants and posters (CC0 models, docs/ASSETS.md).
+ */
 function IzakayaProps({ data }: { data: JapaneseBuildingData }) {
-  const top = 1.06; // counter top
   const poster = (id: string, fallback: string) => data.sign[id]?.ja ?? fallback;
+  const sway = [0.3, -0.5, 0.1, 0.9, -0.2, 0.6];
   return (
     <group>
-      {[-0.7, 0.3, 1.3, 2.3].map((x) => (
-        <Prop key={x} src="japanese/stool.glb" fit={0.82} axis="y" position={[x, 0, -1.05]} tint={{ Cushin: '#d0306a' }} />
+      {COUNTER_X.map((x) => (
+        <Prop key={x} src="izakaya/counter.glb" position={[x, 0, COUNTER_Z]} />
+      ))}
+      {SEATS.map((x, i) => (
+        <Prop key={x} src="izakaya/stool.glb" position={[x, 0, -1.08 + (i % 2) * 0.05]} rotation={[0, sway[i], 0]} />
       ))}
 
-      {/* On the counter: a bowl and chopsticks at each seat, sides between */}
-      <Prop src="japanese/ramen.glb" fit={0.36} position={[0.3, top, -1.88]} />
-      <Prop src="japanese/chopsticks.glb" fit={0.26} axis="x" position={[0.3, top, -1.62]} />
-      <Prop src="japanese/udon.glb" fit={0.34} position={[1.3, top, -1.88]} />
-      <Prop src="japanese/chopsticks.glb" fit={0.26} axis="x" position={[1.3, top, -1.62]} />
-      <Prop src="japanese/gyoza.glb" fit={0.28} position={[-0.7, top, -1.9]} rotation={[0, Math.PI / 2, 0]} />
-      <Prop src="japanese/soy.glb" fit={0.11} position={[-0.38, top, -1.72]} />
-      <Prop src="japanese/dango.glb" fit={0.3} position={[2.3, top, -1.86]} />
-      <Prop src="japanese/rice-ball.glb" fit={0.22} position={[1.82, top, -2.08]} />
-      <Prop src="japanese/pot-filled.glb" fit={0.44} position={[-1.0, top, -2.12]} />
-      <Prop src="japanese/steamer.glb" fit={0.38} position={[2.72, top, -2.08]} />
-      <Prop src="japanese/steamer.glb" fit={0.38} position={[2.72, top + 0.146, -2.08]} rotation={[0, 0.4, 0]} />
+      {/* The counter phone, between the first two modules' tablets */}
+      <Prop src="izakaya/payphone.glb" position={[(SEATS[1] + SEATS[2]) / 2, SLAB_Y, -1.83]} rotation={[0, 0.08, 0]} />
+      {/* On the counter: a dish at a few seats, chopsticks beside */}
+      <Prop src="japanese/gyoza.glb" fit={0.3} position={[SEATS[0], SLAB_Y, FOOD_Z]} rotation={[0, Math.PI / 2, 0]} />
+      <Prop src="japanese/rice-ball.glb" fit={0.22} position={[SEATS[2], SLAB_Y, FOOD_Z]} />
+      <Prop src="japanese/ramen.glb" fit={0.36} position={[SEATS[3], SLAB_Y, FOOD_Z]} />
+      <Prop src="japanese/chopsticks.glb" fit={0.24} axis="z" position={[SEATS[3] + 0.22, SLAB_Y, FOOD_Z]} />
+      <Prop src="japanese/udon.glb" fit={0.34} position={[SEATS[4], SLAB_Y, FOOD_Z]} />
+      <Prop src="japanese/chopsticks.glb" fit={0.24} axis="z" position={[SEATS[4] + 0.21, SLAB_Y, FOOD_Z]} />
+      <Prop src="japanese/dango.glb" fit={0.3} position={[SEATS[5], SLAB_Y, FOOD_Z]} />
+      {/* On the pass ledge: plant, soy, the radio, steamers */}
+      <Prop src="japanese/pothos-small.glb" fit={0.3} axis="y" position={[-1.3, LEDGE_Y, LEDGE_Z]} />
+      <Prop src="japanese/soy.glb" fit={0.1} position={[-0.5, LEDGE_Y, LEDGE_Z]} />
+      <Prop src="izakaya/radio_cassette.glb" position={[0.95, LEDGE_Y, LEDGE_Z + 0.03]} rotation={[0, -0.06, 0]} />
+      <Prop src="japanese/steamer.glb" fit={0.2} position={[2.95, LEDGE_Y, LEDGE_Z]} />
+      <Prop src="japanese/steamer.glb" fit={0.2} position={[2.95, LEDGE_Y + 0.077, LEDGE_Z]} rotation={[0, 0.4, 0]} />
 
-      {/* Old TVs hung from the ceiling with dangling cables (the "Ramen" photo) */}
-      <Prop src="japanese/tv-a.glb" fit={0.72} axis="y" anchor="top" position={[2.6, LOFT_Y - 0.2, -1.3]} rotation={[0, -0.5, 0]} glow={{ Texture_Signs: '#7fd6ff' }} />
-      <Prop src="japanese/tv-b.glb" fit={0.62} axis="y" anchor="top" position={[-0.95, LOFT_Y - 0.2, -1.25]} rotation={[0, 0.45, 0]} glow={{ Texture_Signs: '#c79bff' }} />
-      <Prop src="japanese/cable.glb" fit={0.7} axis="y" anchor="top" position={[2.95, LOFT_Y - 0.2, -1.1]} />
-      <Prop src="japanese/cable.glb" fit={0.55} axis="y" anchor="top" position={[-1.3, LOFT_Y - 0.2, -1.05]} />
-      <Prop src="japanese/tv-vintage.glb" fit={0.4} position={[2.72, 1.26, -3.68]} rotation={[0, -0.25, 0]} />
+      {/* Behind the counter: the sake wall and a stack of crates */}
+      <Prop src="izakaya/sake_shelf.glb" position={[-2.35, 1.0, -D + 0.18 + 0.12]} />
+      <Prop src="izakaya/beer_crates.glb" position={[2.85, 0, -3.35]} rotation={[0, -0.25, 0]} />
 
-      {/* Plants: by the door, and trailing off the bottle shelf */}
+      {/* Screens hung from the ceiling over the counter */}
+      <Prop src="izakaya/crt_tv.glb" position={[2.55, LOFT_Y - 0.2 - 1.04, -1.3]} rotation={[0, -0.5, 0]} />
+      <Prop src="izakaya/crt_tv.glb" position={[-0.95, LOFT_Y - 0.2 - 1.04, -1.25]} rotation={[0, 0.45, 0]} />
+
+      {/* Plants by the door */}
       <Prop src="japanese/potted-plant.glb" fit={0.95} axis="y" position={[-2.95, 0, 3.45]} />
       <Prop src="japanese/houseplant.glb" fit={0.8} axis="y" position={[2.95, 0, 3.45]} />
-      <Prop src="japanese/pothos-small.glb" fit={0.36} axis="y" position={[-1.25, 1.26, -3.68]} />
 
       {/* Posters on the right wall */}
       <Poster
@@ -610,50 +617,61 @@ function KanjiSign3D({ data, mats }: { data: JapaneseBuildingData; mats: Mats })
   );
 }
 
-/** The ticket machine (食券機): buttons check the HTML radios; a ticket prints. */
-function TicketMachine3D({ data, mats }: { data: JapaneseBuildingData; mats: Mats }) {
+/**
+ * The ticket machine (食券機): the Blender kiosk (izakaya/ticket_machine.glb)
+ * with a live 6 × 2 tile screen laid over its baked one. Tiles check the HTML
+ * radios; a ticket prints from the dispense bay. Unused tiles read 売切.
+ */
+const TILE_COLORS = ['#ffb04a', '#ff7a4a', '#ffd06a', '#a8e07a', '#7ff6ff', '#9ad0ff', '#ff9ad8', '#ff4a5a'];
+
+function TicketMachine3D({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; detail: boolean }) {
   const items = useMemo(() => menuWords(data.words), [data.words]);
-  const cols = 3;
-  const rows = Math.max(1, Math.ceil(items.length / cols));
+  const cols = 6;
+  const rows = 2;
   const [printed, setPrinted] = useState<string | null>(null);
   const ticketRef = useRef<THREE.Group>(null);
   const printT = useRef(1);
 
   const panelTex = useMemo(() => {
     const c = document.createElement('canvas');
-    c.width = 384;
-    c.height = 96 * rows;
+    c.width = cols * 128;
+    c.height = rows * 144;
     const g = c.getContext('2d')!;
-    g.fillStyle = '#20242c';
+    g.fillStyle = '#06050a';
     g.fillRect(0, 0, c.width, c.height);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    items.forEach((w, i) => {
+    for (let i = 0; i < cols * rows; i++) {
+      const w = items[i];
       const x = (i % cols) * 128;
-      const y = Math.floor(i / cols) * 96;
-      g.fillStyle = printed === w.id ? '#ffd9a0' : '#f4efe6';
-      g.fillRect(x + 6, y + 8, 116, 80);
-      g.fillStyle = '#2a1d14';
-      g.font = `600 30px ${JA_SANS}`;
-      g.fillText(w.text, x + 64, y + 50, 108);
-      g.font = '14px ui-sans-serif, sans-serif';
-      g.fillStyle = '#8a7a66';
-      g.fillText(String(i + 1).padStart(2, '0'), x + 64, y + 22);
-    });
+      const y = Math.floor(i / cols) * 144;
+      const on = !!w && printed === w.id;
+      const col = w ? TILE_COLORS[i % TILE_COLORS.length] : '#3a3440';
+      g.fillStyle = on ? '#3a2410' : '#120e1a';
+      g.fillRect(x + 6, y + 6, 116, 132);
+      g.fillStyle = on ? '#ffd9a0' : col;
+      g.fillRect(x + 6, y + 6, 116, on ? 10 : 6);
+      if (w) {
+        g.fillStyle = on ? '#ffe9c8' : '#ffffff';
+        g.font = `700 34px ${JA_SANS}`;
+        g.fillText(w.text, x + 64, y + 72, 108);
+        g.font = '600 16px ui-monospace, monospace';
+        g.fillStyle = col;
+        g.fillText(String(i + 1).padStart(2, '0'), x + 64, y + 118);
+      } else {
+        g.font = `700 26px ${JA_SANS}`;
+        g.fillStyle = '#ff4a5a';
+        g.fillText('売切', x + 64, y + 62);
+        g.font = '600 15px ui-monospace, monospace';
+        g.fillStyle = '#8a8494';
+        g.fillText('SOLD OUT', x + 64, y + 96);
+      }
+    }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
     return t;
-  }, [items, rows, printed]);
-
-  const headerTex = useMemo(
-    () =>
-      textTexture([{ text: data.sign['ticket-machine']?.ja ?? '食券', size: 0.6, color: '#ffd9a0' }], {
-        width: 256,
-        height: 96,
-        bg: '#8a1c12',
-      }),
-    [data.sign],
-  );
+  }, [items, printed]);
 
   const ticketTex = useMemo(() => {
     const w = items.find((i) => i.id === printed);
@@ -692,7 +710,7 @@ function TicketMachine3D({ data, mats }: { data: JapaneseBuildingData; mats: Mat
     if (!ticketRef.current) return;
     printT.current = Math.min(1, printT.current + dt * 1.6);
     const s = printT.current;
-    ticketRef.current.position.set(0, 0.74 - (1 - s) * 0.12, 0.31 + s * 0.05);
+    ticketRef.current.position.set(-0.145, 0.57 - (1 - s) * 0.06, 0.275 + s * 0.05);
     ticketRef.current.scale.set(1, Math.max(0.01, s), 1);
   });
 
@@ -722,17 +740,17 @@ function TicketMachine3D({ data, mats }: { data: JapaneseBuildingData; mats: Mat
     }
   };
 
-  const panelH = 0.22 * rows;
   return (
-    // Against the right wall by the door; local +z (its front) faces into the room.
-    <group position={[W - 0.48, 0, 2.4]} rotation-y={-Math.PI / 2}>
-      <Box min={[-0.45, 0, -0.3]} max={[0.45, 1.85, 0.3]} material={mats.dark} />
-      <mesh position={[0, 1.72, 0.305]}>
-        <planeGeometry args={[0.8, 0.22]} />
-        <meshBasicMaterial map={headerTex} toneMapped={false} />
-      </mesh>
+    // Back against the right wall by the door; local +z (its front) faces into the room.
+    <group position={[W - 0.18 - 0.25, 0, 2.4]} rotation-y={-Math.PI / 2}>
+      {detail ? (
+        <Prop src="izakaya/ticket_machine.glb" />
+      ) : (
+        <Box min={[-0.31, 0, -0.25]} max={[0.31, 1.5, 0.25]} material={mats.dark} />
+      )}
+      {/* Live tiles over the kiosk's baked tile screen (between its mullions) */}
       <mesh
-        position={[0, 1.55 - panelH / 2, 0.305]}
+        position={[0, 0.95, 0.2835]}
         onClick={press}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -740,15 +758,14 @@ function TicketMachine3D({ data, mats }: { data: JapaneseBuildingData; mats: Mat
         }}
         onPointerOut={() => setHovered(false)}
       >
-        <planeGeometry args={[0.8, panelH]} />
-        <meshBasicMaterial map={panelTex} toneMapped={false} color={hovered ? '#ffffff' : '#d8d8d8'} />
+        <planeGeometry args={[0.54, 0.3]} />
+        <meshBasicMaterial map={panelTex} toneMapped={false} color={hovered ? '#ffffff' : '#cfcfd8'} />
       </mesh>
-      {/* Slot and the printed ticket */}
-      <Box min={[-0.2, 0.8, 0.29]} max={[0.2, 0.84, 0.32]} material={mats.trim} />
+      {/* The printed ticket, out of the dispense bay */}
       {ticketTex && (
         <group ref={ticketRef}>
-          <mesh position-y={-0.12}>
-            <planeGeometry args={[0.42, 0.28]} />
+          <mesh position-y={-0.08}>
+            <planeGeometry args={[0.24, 0.16]} />
             <meshBasicMaterial map={ticketTex} toneMapped={false} side={THREE.DoubleSide} />
           </mesh>
         </group>

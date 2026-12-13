@@ -14,6 +14,9 @@ import { url } from '../../lib/url';
  *   anchor 'back'   — back face on z = 0, centred in x/y (wall-mounted)
  *   anchor 'pivot'  — the model's own origin (pots whose vines hang below)
  *
+ * Models built to scale in Blender (tools/blender, public/models/izakaya)
+ * omit `fit`: they keep their own size and origin.
+ *
  * Loads lazily and renders nothing until ready; never blocks the scene.
  */
 
@@ -22,7 +25,8 @@ type V3 = [number, number, number];
 export interface PropProps {
   /** File in public/models/, e.g. 'japanese/ramen.glb'. */
   src: string;
-  fit: number;
+  /** Size along `axis`; omit to keep the model's own scale and origin. */
+  fit?: number;
   axis?: 'x' | 'y' | 'z' | 'max';
   anchor?: 'bottom' | 'top' | 'back' | 'pivot';
   /** Rotate the model itself before measuring (e.g. stand a pipe upright). */
@@ -45,7 +49,7 @@ export function Prop(props: PropProps) {
   );
 }
 
-function PropInner({ src, fit, axis = 'max', anchor = 'bottom', orient, position, rotation, animation, tint, glow }: PropProps) {
+function PropInner({ src, fit, axis = 'max', anchor = fit === undefined ? 'pivot' : 'bottom', orient, position, rotation, animation, tint, glow }: PropProps) {
   const gltf = useGLTF(url(`models/${src}`));
   const tintKey = JSON.stringify(tint ?? {}) + JSON.stringify(glow ?? {}) + JSON.stringify(orient ?? []);
 
@@ -78,7 +82,7 @@ function PropInner({ src, fit, axis = 'max', anchor = 'bottom', orient, position
     const box = new THREE.Box3().setFromObject(object);
     const size = box.getSize(new THREE.Vector3());
     const along = axis === 'max' ? Math.max(size.x, size.y, size.z) : size[axis];
-    const scale = along > 0 ? fit / along : 1;
+    const scale = fit !== undefined && along > 0 ? fit / along : 1;
     const c = box.getCenter(new THREE.Vector3());
     const offset: V3 =
       anchor === 'bottom'

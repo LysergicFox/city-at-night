@@ -19,3 +19,11 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Blender: build scripts and .glb exports are committed; working files are not
+*.blend
+*.blend1
+__pycache__/
+
+# Reference images (not ours to publish)
+Inspiration/
