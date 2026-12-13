@@ -20,7 +20,7 @@ Every egg works with the sound off: each one also changes something on screen, u
 | 6 | Say hi to the cat | Study loft, the cat on its cushion | Click the cat | It meows (にゃ〜, にゃっ, ニャー, みゃ〜, にゃ？) and head-butts. | `cat` |
 | 7 | Make the cat purr | Study loft | Click the cat six times | Every sixth click it purrs instead: 「ゴロゴロ…」. | `purr` |
 | 8 | Lights out | Study loft, desk lamp | Click the lamp | Switches it off or on: its glow, light, beam and the pool of light on the desk. | `lamp` |
-| 9 | Paper lantern | Study loft, lantern over the table | Click the lantern | Switches it off or on, and the room's light dims with it. | `lantern` |
+| 9 | Paper lantern | Study loft, paper lantern hanging over the cat | Click the lantern | Switches it off or on, and the room's light dims with it. | `lantern` |
 | 10 | Drop the needle | Study loft, record cabinet under the stats board on the back wall | Click the cabinet | Plays (or stops) a jazz trio record with vinyl crackle. The disc spins up and slows down. A 「♪」 pops up. | `record` |
 | 11 | Midnight snack | Study loft, mini fridge left of the stats board | Click the fridge | The door seal lets go, then a can opens: 「プシュッ！」 (or 「ラムネ！」, 「お茶〜」). | `fridge` |
 | 12 | Thirsty? | Street, any vending machine (main street fillers, the night market) | Click a vending machine | Button chime, a can drops, 「ガコン！」. | `vending` |

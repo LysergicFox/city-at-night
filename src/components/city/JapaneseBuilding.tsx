@@ -30,6 +30,13 @@ const W = 3.5; // half width
 const D = 4; // half depth
 const LOFT_Y = 3.6;
 const ROOF_Y = 7.2;
+/**
+ * The loft's paper lantern (x, z): over the cat's cushion, where the camera
+ * looks at the end of the page. It hangs LANTERN_DROP below the model's own
+ * cord so it sits in frame rather than up by the ceiling.
+ */
+const LANTERN: [number, number] = [0.4, -0.75];
+const LANTERN_DROP = 0.9;
 const NEON = '#ff5a36';
 const WARM = '#ffb347';
 // Interior accents from the inspiration photos: magenta and violet neon.
@@ -249,7 +256,7 @@ function Shell({ mats }: { mats: Mats }) {
 
       {/* Lights: warm izakaya downstairs, softer lamp light upstairs */}
       <pointLight position={[0.8, 3.0, -0.5]} color="#ffb36b" intensity={18} distance={11} decay={2} />
-      <pointLight position={[0.3, 6.5, 0.3]} color="#ffd9a0" intensity={lantern ? 14 : 2} distance={9} decay={2} />
+      <pointLight position={[LANTERN[0], LOFT_Y + 2.2, LANTERN[1]]} color="#ffd9a0" intensity={lantern ? 14 : 2} distance={9} decay={2} />
     </group>
   );
 }
@@ -852,7 +859,7 @@ function Loft({ data, mats, detail, inside, live }: { data: JapaneseBuildingData
       <FxOnly>
         {deskLamp && <LightBeam position={[1.08, y + 1.08, -3.4]} length={0.32} radius={0.32} color="#ffcf8a" opacity={0.3} />}
         {deskLamp && <LightPool position={[1.25, y + 0.745, -3.35]} size={1.2} color="#ffcf8a" opacity={0.35} />}
-        {lantern && <LightPool position={[0.4, y + 0.025, 0.4]} size={3} color="#ffd9a0" opacity={0.18} />}
+        {lantern && <LightPool position={[LANTERN[0], y + 0.025, LANTERN[1]]} size={3} color="#ffd9a0" opacity={0.18} />}
         <LightPool position={[0.4, y + 0.02, 0.4]} size={1.5} color="#46e8ff" opacity={0.15} />
       </FxOnly>
 
@@ -873,7 +880,7 @@ function Loft({ data, mats, detail, inside, live }: { data: JapaneseBuildingData
               <meshStandardMaterial color={bk.color} roughness={0.9} />
             </mesh>
           ))}
-          <Chochin position={[0.3, y + 3.0, 0.4]} height={0.55} color="#ffe6c8" />
+          <Chochin position={[LANTERN[0], ROOF_Y - LANTERN_DROP - 0.6, LANTERN[1]]} height={0.55} color="#ffe6c8" />
         </>
       )}
 
@@ -918,8 +925,12 @@ function LoftProps({ enabled, live }: { enabled: boolean; live: boolean }) {
       <RecordPlayer position={[-1.05, y, -D + 0.18 + 0.2]} enabled={enabled} live={live} />
       <Fridge position={[-2.4, y, -D + 0.18 + 0.25]} rotation={[0, 0.12, 0]} enabled={enabled} live={live} />
 
-      {/* Paper lantern from the ceiling over the table */}
-      <SwitchLamp src="loft/lantern.glb" toy="lantern" position={[0.3, ROOF_Y, 0.4]} enabled={enabled} hit={[[0.56, 0.6, 0.56], [0, -0.575, 0]]} />
+      {/* Paper lantern on a long cord, low enough to be in the final view */}
+      <mesh position={[LANTERN[0], ROOF_Y - LANTERN_DROP / 2, LANTERN[1]]}>
+        <cylinderGeometry args={[0.006, 0.006, LANTERN_DROP, 6]} />
+        <meshStandardMaterial color="#1a1410" roughness={0.8} />
+      </mesh>
+      <SwitchLamp src="loft/lantern.glb" toy="lantern" position={[LANTERN[0], ROOF_Y - LANTERN_DROP, LANTERN[1]]} enabled={enabled} hit={[[0.56, 0.6, 0.56], [0, -0.575, 0]]} />
 
       {/* Shoji panel on the left wall, a sliding closet door on the right */}
       <Prop src="japanese/shoji-interior.glb" fit={2.5} axis="y" anchor="back" position={[-W + 0.18, y + 1.25, -2.75]} rotation={[0, Math.PI / 2, 0]} />
