@@ -18,6 +18,7 @@ import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { QualityTier } from '../../lib/quality';
 import { hash, windowTexture } from './textures';
 import { DenseCity } from './density';
+import { Street } from './street';
 import { Sky, type SkyTime } from './sky';
 import { Label } from './Label';
 import { JapaneseBuilding } from './JapaneseBuilding';
@@ -73,6 +74,11 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
   // React root when the event system connects after mount.
   const labelLayer = useRef<HTMLDivElement>(null!);
   const overview = !route.split('#')[0];
+  // Street-level models load the first time the camera comes down, then stay.
+  const [detail, setDetail] = useState(!overview);
+  useEffect(() => {
+    if (!overview) setDetail(true);
+  }, [overview]);
   // Hidden until the first frames have rendered (shaders compiled, textures
   // uploaded), then faded in over the sky backdrop instead of flashing black.
   const [ready, setReady] = useState(false);
@@ -121,6 +127,7 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
         <Ground high={high} layout={layout} wet={fx} />
         {fx && <Rain target={lookTarget} inside={inside} high={high} />}
         <DenseCity layout={layout} count={high ? 220 : 110} high={high} />
+        <Street layout={layout} count={high ? 220 : 110} high={high} detail={detail} wet={fx} />
         {layout.blocks.map((b) => {
           if (b.id === 'interest-japanese') {
             return (
@@ -137,7 +144,7 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
           if (b.kind === 'stall') return null; // drawn by NightMarket
           return <HeroBlock key={b.id} block={b} showLabel={overview} labelLayer={labelLayer} />;
         })}
-        <NightMarket layout={layout} sign={japanese.sign} />
+        <NightMarket layout={layout} sign={japanese.sign} detail={detail} />
 
         <CameraRig layout={layout} route={route} look={lookTarget} fx={fx} skyTime={skyTime} />
         {fx && <Sky time={skyTime} />}

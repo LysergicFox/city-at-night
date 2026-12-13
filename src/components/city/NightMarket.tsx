@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Block, CityLayout } from '../../data/layout';
 import { JA_SANS, textTexture } from './textures';
 import { FxOnly, LightPool } from './fx';
+import { Prop } from './Prop';
 
 /**
  * Night market set dressing (docs/DESIGN.md §3): shuttered stalls for future
@@ -16,9 +17,11 @@ const WARM = '#ffb347';
 interface Props {
   layout: CityLayout;
   sign: Record<string, { ja: string; en: string }>;
+  /** Street-level models (the Blender food cart; vending machines come from street.tsx). */
+  detail: boolean;
 }
 
-export function NightMarket({ layout, sign }: Props) {
+export function NightMarket({ layout, sign, detail }: Props) {
   const market = layout.districts.find((d) => d.slug === 'market');
   const marketBlocks = layout.blocks.filter((b) => b.district === 'market');
   if (!market || marketBlocks.length === 0) return null;
@@ -40,9 +43,13 @@ export function NightMarket({ layout, sign }: Props) {
       {stalls.map((s) => (
         <Stall key={s.id} block={s} closedText={sign.closed?.ja ?? '準備中'} />
       ))}
-      <FoodCart position={[x0 + 1.6, 0, streetZ + 0.2]} />
-      <VendingMachine position={[x1 - 0.9, 0, market.z + 2.4]} color="#5ad1ff" />
-      <VendingMachine position={[x1 - 1.9, 0, market.z + 2.4]} color="#ff8ad8" />
+      <FoodCart position={[x0 + 1.6, 0, streetZ + 0.2]} detail={detail} />
+      {!detail && (
+        <>
+          <VendingMachine position={[x1 - 0.9, 0, market.z + 2.4]} color="#5ad1ff" />
+          <VendingMachine position={[x1 - 1.9, 0, market.z + 2.4]} color="#ff8ad8" />
+        </>
+      )}
       <MarketSign position={[x0 + 0.4, 0, streetZ + 2.6]} text={sign.market?.ja ?? '夜市'} />
     </group>
   );
@@ -132,7 +139,23 @@ function Stall({ block: b, closedText }: { block: Block; closedText: string }) {
   );
 }
 
-function FoodCart({ position }: { position: [number, number, number] }) {
+function FoodCart({ position, detail }: { position: [number, number, number]; detail: boolean }) {
+  const light = (
+    <>
+      <pointLight position={[0, 1.5, 0.8]} color={WARM} intensity={6} distance={5} decay={2} />
+      <FxOnly>
+        <LightPool position={[0, 0.02, 0.7]} size={3.4} color={WARM} opacity={0.45} />
+      </FxOnly>
+    </>
+  );
+  if (detail) {
+    return (
+      <group position={position}>
+        <Prop src="street/food_cart.glb" />
+        {light}
+      </group>
+    );
+  }
   return (
     <group position={position}>
       <mesh position-y={0.55}>
@@ -159,10 +182,7 @@ function FoodCart({ position }: { position: [number, number, number] }) {
         <sphereGeometry args={[1, 10, 8]} />
         <meshBasicMaterial color={NEON} toneMapped={false} />
       </mesh>
-      <pointLight position={[0, 1.5, 0.8]} color={WARM} intensity={6} distance={5} decay={2} />
-      <FxOnly>
-        <LightPool position={[0, 0.02, 0.7]} size={3.4} color={WARM} opacity={0.45} />
-      </FxOnly>
+      {light}
     </group>
   );
 }

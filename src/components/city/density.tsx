@@ -3,11 +3,10 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { CityLayout } from '../../data/layout';
 import { JA_SANS, mulberry32, windowTexture } from './textures';
-import { FxOnly, LightPool } from './fx';
 
 /**
  * City density: the filler buildings between the hero blocks, a distant
- * skyline, rooftop clutter, neon signs, billboards and street lamps.
+ * skyline, rooftop clutter, neon signs and billboards (street props: street.tsx).
  * Everything here is instanced: a dozen draw calls for the whole city.
  */
 
@@ -49,6 +48,24 @@ export function placeFillers(layout: CityLayout, count: number): Filler[] {
     out.push({ x, z, w, h, d: 2 + rand() * 3 });
   }
   return out;
+}
+
+/** X of the cross street at the start of main street (see street.tsx). */
+export function crossStreetX(layout: CityLayout) {
+  return layout.mainStreet.x0 - 0.5;
+}
+export const CROSS_HALF = 1.6;
+
+/**
+ * Fillers, and the ones cleared for the cross street. The full list keeps
+ * every random draw (signs, roofs) where it was; cleared buildings are just
+ * skipped when drawing.
+ */
+export function cityFillers(layout: CityLayout, count: number) {
+  const fillers = placeFillers(layout, count);
+  const cx = crossStreetX(layout);
+  const removed = new Set(fillers.filter((f) => Math.abs(f.x - cx) < f.w / 2 + CROSS_HALF + 0.6));
+  return { fillers, removed, kept: fillers.filter((f) => !removed.has(f)) };
 }
 
 /* ================================================================ windows */
@@ -124,12 +141,13 @@ const PALETTES = [
   { seed: 13, emissive: '#ffb0d8', intensity: 0.45 },
 ];
 
-function FillerBuildings({ fillers }: { fillers: Filler[] }) {
+function FillerBuildings({ fillers, removed }: { fillers: Filler[]; removed: Set<Filler> }) {
   const groups = useMemo(() => {
     const rand = mulberry32(4242);
     const sets = PALETTES.map(() => [] as Parameters<typeof useBoxes>[1]);
     for (const f of fillers) {
-      const set = sets[Math.floor(rand() * sets.length)];
+      const pick = sets[Math.floor(rand() * sets.length)];
+      const set = removed.has(f) ? [] : pick;
       set.push({ x: f.x, y: f.h / 2, z: f.z, sx: f.w, sy: f.h, sz: f.d });
       // Tall buildings sometimes step back into a narrower crown.
       if (f.h > 9 && rand() < 0.5) {
@@ -138,7 +156,7 @@ function FillerBuildings({ fillers }: { fillers: Filler[] }) {
       }
     }
     return sets;
-  }, [fillers]);
+  }, [fillers, removed]);
   const materials = useMemo(() => PALETTES.map((p) => windowMaterial(p.seed, p.emissive, p.intensity)), []);
   return (
     <>
@@ -150,14 +168,19 @@ function FillerBuildings({ fillers }: { fillers: Filler[] }) {
 }
 
 /** Roof clutter: AC units, water tanks and antennas with blinking beacons. */
-function Rooftops({ fillers }: { fillers: Filler[] }) {
+function Rooftops({ fillers, removed }: { fillers: Filler[]; removed: Set<Filler> }) {
   const { units, tanks, masts, beacons } = useMemo(() => {
     const rand = mulberry32(99);
-    const units: Parameters<typeof useBoxes>[1] = [];
-    const tanks: Parameters<typeof useBoxes>[1] = [];
-    const masts: Parameters<typeof useBoxes>[1] = [];
+    const unitsAll: Parameters<typeof useBoxes>[1] = [];
+    const tanksAll: Parameters<typeof useBoxes>[1] = [];
+    const mastsAll: Parameters<typeof useBoxes>[1] = [];
     const beacons: [Parameters<typeof useBoxes>[1], Parameters<typeof useBoxes>[1]] = [[], []];
     for (const f of fillers) {
+      // Cleared buildings still draw their numbers, into a throwaway list.
+      const gone = removed.has(f);
+      const units = gone ? [] as typeof unitsAll : unitsAll;
+      const tanks = gone ? [] as typeof tanksAll : tanksAll;
+      const masts = gone ? [] as typeof mastsAll : mastsAll;
       const n = Math.floor(rand() * 4);
       for (let i = 0; i < n; i++) {
         const s = 0.3 + rand() * 0.4;
@@ -179,11 +202,11 @@ function Rooftops({ fillers }: { fillers: Filler[] }) {
         const x = f.x + (rand() - 0.5) * f.w * 0.5;
         const z = f.z + (rand() - 0.5) * f.d * 0.5;
         masts.push({ x, y: f.h + mh / 2, z, sx: 0.06, sy: mh, sz: 0.06 });
-        beacons[masts.length % 2].push({ x, y: f.h + mh + 0.08, z, sx: 0.16, sy: 0.16, sz: 0.16 });
+        if (!gone) beacons[masts.length % 2].push({ x, y: f.h + mh + 0.08, z, sx: 0.16, sy: 0.16, sz: 0.16 });
       }
     }
-    return { units, tanks, masts, beacons };
-  }, [fillers]);
+    return { units: unitsAll, tanks: tanksAll, masts: mastsAll, beacons };
+  }, [fillers, removed]);
 
   const metal = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1d1a2a', roughness: 0.6, metalness: 0.4 }), []);
   const tankMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a2233', roughness: 0.8 }), []);
@@ -355,11 +378,13 @@ function vCell(i: number): [number, number, number, number] {
   return [i / 8, 0, 1 / 8, 0.5];
 }
 
-function placeSigns(fillers: Filler[]): { signs: Sign[]; boards: Sign[] } {
+function placeSigns(fillers: Filler[], removed: Set<Filler>): { signs: Sign[]; boards: Sign[] } {
   const rand = mulberry32(31337);
-  const signs: Sign[] = [];
+  const kept: Sign[] = [];
+  let signs = kept;
   const pick = <T,>(a: T[]) => a[Math.floor(rand() * a.length)];
   for (const f of fillers) {
+    signs = removed.has(f) ? [] : kept;
     if (f.h < 3.5 || rand() > 0.6) continue;
     const tint = new THREE.Color(pick(SIGN_COLORS));
     const flicker: [number, number] = rand() < 0.12 ? [1, 6 + rand() * 10] : [0, 0];
@@ -397,7 +422,8 @@ function placeSigns(fillers: Filler[]): { signs: Sign[]; boards: Sign[] } {
   }
 
   // Billboards: big screens high on a few of the tallest buildings.
-  const tall = [...fillers].filter((f) => f.h > 10).sort((a, b) => b.h - a.h).slice(0, 6);
+  signs = kept;
+  const tall = [...fillers].filter((f) => f.h > 10 && !removed.has(f)).sort((a, b) => b.h - a.h).slice(0, 6);
   const boards: Sign[] = tall.map((f, i) => {
     const faceX = i % 2 === 1;
     const span = faceX ? f.d : f.w;
@@ -506,8 +532,8 @@ function signMaterial(vertexShader: string, fragmentShader: string, atlas: THREE
   return m;
 }
 
-function Signs({ fillers }: { fillers: Filler[] }) {
-  const { signs, boards } = useMemo(() => placeSigns(fillers), [fillers]);
+function Signs({ fillers, removed }: { fillers: Filler[]; removed: Set<Filler> }) {
+  const { signs, boards } = useMemo(() => placeSigns(fillers, removed), [fillers, removed]);
   const atlas = useMemo(() => signAtlas(), []);
   const [signMat, boardMat] = useMemo(() => {
     return [signMaterial(signVertex, signFragment, atlas), signMaterial(boardVertex, boardFragment, atlas)];
@@ -532,54 +558,16 @@ function Signs({ fillers }: { fillers: Filler[] }) {
   );
 }
 
-/* ================================================================ street lamps */
-
-function StreetLamps({ layout }: { layout: CityLayout }) {
-  const { x0, x1 } = layout.mainStreet;
-  const spots = useMemo(() => {
-    const out: { x: number; z: number; s: number }[] = [];
-    let i = 0;
-    for (let x = x0 + 1; x <= x1 - 1; x += 5, i++) {
-      // Staggered on both sides of the street; the head overhangs the road.
-      out.push({ x, z: i % 2 ? 1.95 : -1.95, s: i % 2 ? -1 : 1 });
-    }
-    return out;
-  }, [x0, x1]);
-  const poles = useMemo(
-    () =>
-      spots.flatMap((p) => [
-        { x: p.x, y: 1.6, z: p.z, sx: 0.08, sy: 3.2, sz: 0.08 },
-        { x: p.x, y: 3.15, z: p.z + p.s * 0.35, sx: 0.06, sy: 0.06, sz: 0.7 },
-      ]),
-    [spots],
-  );
-  const heads = useMemo(() => spots.map((p) => ({ x: p.x, y: 3.08, z: p.z + p.s * 0.65, sx: 0.3, sy: 0.06, sz: 0.16 })), [spots]);
-  const pole = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1a1726', roughness: 0.5, metalness: 0.6 }), []);
-  const lamp = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(3), toneMapped: false }), []);
-  return (
-    <group>
-      <Boxes boxes={poles} material={pole} />
-      <Boxes boxes={heads} material={lamp} />
-      <FxOnly>
-        {spots.map((p) => (
-          <LightPool key={p.x} position={[p.x, 0.02, p.z + p.s * 0.65]} size={3.4} color="#ffc98a" opacity={0.32} />
-        ))}
-      </FxOnly>
-    </group>
-  );
-}
-
 /* ================================================================ all */
 
 export function DenseCity({ layout, count, high }: { layout: CityLayout; count: number; high: boolean }) {
-  const fillers = useMemo(() => placeFillers(layout, count), [layout, count]);
+  const { fillers, removed } = useMemo(() => cityFillers(layout, count), [layout, count]);
   return (
     <group>
-      <FillerBuildings fillers={fillers} />
-      <Rooftops fillers={fillers} />
-      <Signs fillers={fillers} />
+      <FillerBuildings fillers={fillers} removed={removed} />
+      <Rooftops fillers={fillers} removed={removed} />
+      <Signs fillers={fillers} removed={removed} />
       <Skyline count={high ? 160 : 80} />
-      <StreetLamps layout={layout} />
     </group>
   );
 }

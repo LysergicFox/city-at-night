@@ -1,13 +1,13 @@
 ---
 /**
- * Dev-only prop style sheets: /dev/izakaya, /dev/loft. Not built for production
+ * Dev-only prop style sheets: /dev/izakaya, /dev/loft, /dev/street. Not built for production
  * (getStaticPaths returns nothing outside `astro dev`).
  */
 import PropSheet, { type SheetItem } from '../../components/dev/PropSheet';
 
 export function getStaticPaths() {
   if (!import.meta.env.DEV) return [];
-  return [{ params: { sheet: 'izakaya' } }, { params: { sheet: 'loft' } }];
+  return [{ params: { sheet: 'izakaya' } }, { params: { sheet: 'loft' } }, { params: { sheet: 'street' } }];
 }
 
 const sheets: Record<string, { title: string; items: SheetItem[] }> = {
@@ -37,6 +37,25 @@ const sheets: Record<string, { title: string; items: SheetItem[] }> = {
       { file: 'loft/lantern.glb', label: 'Paper lantern', note: 'Glowing paper, steel caps, pink neon ring' },
       { file: 'loft/mini_fridge.glb', label: 'Mini fridge', note: 'Lit drinks, 4°C, cup noodles on top' },
       { file: 'loft/hifi_cabinet.glb', label: 'Record corner', note: 'LPs, turntable, speakers: a jazz-kissa nod' },
+    ],
+  },
+  street: {
+    title: 'Street props: style sheet',
+    items: [
+      { file: 'street/street_lamp.glb', label: 'Street lamp', note: 'LED head over the road, pavement lantern, camera, banner' },
+      { file: 'street/wall_lamp.glb', label: 'Wall lamp', note: 'Caged warm bulb for doorways and shopfronts' },
+      { file: 'street/awning.glb', label: 'Shop awning', note: 'Striped canvas, LED edge strip, three downlights' },
+      { file: 'street/bollard.glb', label: 'Light bollard', note: 'Louvred glow band for pavements and alleys' },
+      { file: 'street/utility_pole.glb', label: 'Utility pole', note: 'Transformer, insulators, LED lamp, address plate' },
+      { file: 'street/traffic_light.glb', label: 'Traffic signal', note: 'Horizontal head on red, pedestrian signal, push button' },
+      { file: 'street/vending_machine.glb', label: 'Vending machine', note: 'Lit drinks, cold and hot rows, recycling bin' },
+      { file: 'street/food_cart.glb', label: 'Yatai cart', note: 'Noren, red lantern, stock pot, lit menu, roof strip' },
+      { file: 'street/kei_car.glb', label: 'Kei car', note: 'Two-tone box, roof box, hub rings, underglow' },
+      { file: 'street/taxi.glb', label: 'Taxi', note: '空車 roof sign, gold coachline, 月光 door mark' },
+      { file: 'street/delivery_van.glb', label: 'Delivery van', note: 'Ad screens down both flanks, amber light bar' },
+      { file: 'street/scooter.glb', label: 'Delivery scooter', note: 'Glowing 夜便 box, LED headlight' },
+      { file: 'street/pedestrian_umbrella.glb', label: 'Pedestrian, umbrella', note: 'Mid-stride, clear umbrella with a neon rim' },
+      { file: 'street/pedestrian_phone.glb', label: 'Pedestrian, phone', note: 'Head bowed to a glowing phone, lit backpack' },
     ],
   },
 };
