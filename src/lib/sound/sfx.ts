@@ -149,6 +149,22 @@ export const vend: Fx = (ctx, out, noise) => {
   return 1.4;
 };
 
+/** The mini fridge: the door seal letting go, a soft thump, then a can opening ("pshh"). */
+export const fridge: Fx = (ctx, out, noise) => {
+  const t = ctx.currentTime + 0.02;
+  // The seal: a short suck of air.
+  const seal = burst(ctx, out, noise, t, 'bandpass', 500, 1.2, 0.12, 0.04, 0.16);
+  seal.frequency.setValueAtTime(380, t);
+  seal.frequency.exponentialRampToValueAtTime(1300, t + 0.18);
+  tone(ctx, out, 'sine', 70, t + 0.03, 0.25, 0.005, 0.18);
+  // The can, a moment later: a sharp hiss and some fizz.
+  const can = t + 0.85;
+  tone(ctx, out, 'triangle', 2300, can, 0.04, 0.001, 0.03);
+  burst(ctx, out, noise, can + 0.01, 'highpass', 3500, 0.7, 0.22, 0.004, 0.35);
+  burst(ctx, out, noise, can + 0.1, 'bandpass', 6500, 2, 0.05, 0.05, 0.9);
+  return 2;
+};
+
 /** A small car's horn: "pu-puu". */
 export const honk: Fx = (ctx, out) => {
   const t = ctx.currentTime + 0.02;
@@ -291,20 +307,32 @@ export function playAt(fx: Fx, x: number, y: number, z: number, opts?: { ref?: n
   return len;
 }
 
-/** Vinyl crackle: a loop of soft pops and hiss, for the record player. */
+/**
+ * Vinyl crackle for the record player: a quiet hiss and a few soft ticks.
+ * Kept gentle on purpose: sharp, loud pops read as the audio clipping.
+ */
 export function crackle(ctx: AudioContext) {
   const sr = ctx.sampleRate;
-  const buf = ctx.createBuffer(1, sr * 6, sr);
+  const secs = 6;
+  const buf = ctx.createBuffer(1, sr * secs, sr);
   const d = buf.getChannelData(0);
   let hiss = 0;
   for (let i = 0; i < d.length; i++) {
-    hiss = hiss * 0.7 + (Math.random() * 2 - 1) * 0.3;
-    d[i] = hiss * 0.02;
+    hiss = hiss * 0.85 + (Math.random() * 2 - 1) * 0.15;
+    d[i] = hiss * 0.012;
   }
-  for (let k = 0; k < 6 * 14; k++) {
-    const at = Math.floor(Math.random() * (d.length - 200));
-    const a = Math.pow(Math.random(), 2) * 0.5 * (Math.random() < 0.5 ? -1 : 1);
-    for (let i = 0; i < 60; i++) d[at + i] += a * Math.exp(-i / 8);
+  // Each tick is a small rounded bump (no instant edge), mostly very quiet.
+  for (let k = 0; k < secs * 5; k++) {
+    const len = Math.floor(sr * (0.0006 + Math.random() * 0.0012));
+    const at = Math.floor(Math.random() * (d.length - len - 1));
+    const a = (0.01 + Math.pow(Math.random(), 3) * 0.05) * (Math.random() < 0.5 ? -1 : 1);
+    for (let i = 0; i < len; i++) d[at + i] += a * Math.sin((Math.PI * i) / len);
+  }
+  // Blend the end into the start so the loop has no seam.
+  const fade = 512;
+  for (let i = 0; i < fade; i++) {
+    const j = d.length - fade + i;
+    d[j] = d[j] * (1 - i / fade) + d[i] * (i / fade);
   }
   const s = ctx.createBufferSource();
   s.buffer = buf;

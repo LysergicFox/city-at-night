@@ -22,8 +22,9 @@ Every egg works with the sound off: each one also changes something on screen, u
 | 8 | Lights out | Study loft, desk lamp | Click the lamp | Switches it off or on: its glow, light, beam and the pool of light on the desk. | `lamp` |
 | 9 | Paper lantern | Study loft, lantern over the table | Click the lantern | Switches it off or on, and the room's light dims with it. | `lantern` |
 | 10 | Drop the needle | Study loft, record cabinet under the stats board on the back wall | Click the cabinet | Plays (or stops) a jazz trio record with vinyl crackle. The disc spins up and slows down. A 「♪」 pops up. | `record` |
-| 11 | Thirsty? | Street, any vending machine (main street fillers, the night market) | Click a vending machine | Button chime, a can drops, 「ガコン！」. | `vending` |
-| 12 | Honk! | Street, a moving car on the cross street | Click a car | It toots its horn: 「プップー」 (a scooter goes 「ピッ」). | `honk` |
+| 11 | Midnight snack | Study loft, mini fridge left of the stats board | Click the fridge | The door seal lets go, then a can opens: 「プシュッ！」 (or 「ラムネ！」, 「お茶〜」). | `fridge` |
+| 12 | Thirsty? | Street, any vending machine (main street fillers, the night market) | Click a vending machine | Button chime, a can drops, 「ガコン！」. | `vending` |
+| 13 | Honk! | Street, a moving car on the cross street | Click a car | It toots its horn: 「プップー」 (a scooter goes 「ピッ」). | `honk` |
 
 Hotspots inside the Japanese building only respond while you're on its page, so they can't be clicked through the walls from the street.
 
@@ -35,7 +36,7 @@ These need no click, so they aren't in the counter:
 - **A distant ambulance** ("pii-poo") every minute or two, drifting past.
 - **A level crossing** far off, then a train rumbling through, every few minutes.
 - **Cars swishing past** on the wet road at street level. The cross-street traffic also has engine hum and tyre hiss at each car.
-- **The loft fridge** hums if you stand close.
+- **The loft fridge** hums if you stand close (clicking it is egg 11).
 - **The radio downstairs** and **the record upstairs** are muffled when you're on the other floor.
 
 ## Adding an egg

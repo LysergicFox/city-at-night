@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { sound } from '../../lib/sound/engine';
 import { Player, RECORD, STATIONS } from '../../lib/sound/music';
-import { click, crackle, meow, phoneCall, playAt, purr, speaker, tune } from '../../lib/sound/sfx';
+import { click, crackle, fridge, meow, phoneCall, playAt, purr, speaker, tune } from '../../lib/sound/sfx';
 import { discover } from '../../lib/eggs';
 import { JA_SANS } from './textures';
 import { Prop } from './Prop';
@@ -529,10 +529,14 @@ export function RecordPlayer({ position, rotation, enabled, live }: ToyProps & {
       const spk = speaker(ctx, 60, 9000, 1.1);
       spk.output.connect(floor(ctx, input));
       const player = new Player(ctx, spk.input, noise, RECORD, 0.45);
+      // The crackle skips the speaker's drive and is softened, so it never spikes.
       const crack = crackle(ctx);
+      const soft = ctx.createBiquadFilter();
+      soft.type = 'lowpass';
+      soft.frequency.value = 3500;
       const cg = ctx.createGain();
-      cg.gain.value = 0.5;
-      crack.connect(cg).connect(spk.input);
+      cg.gain.value = 0.6;
+      crack.connect(soft).connect(cg).connect(spk.output);
       crack.start();
       return () => {
         player.stop();
@@ -566,6 +570,25 @@ export function RecordPlayer({ position, rotation, enabled, live }: ToyProps & {
 /* ------------------------------------------------------------ fridge hum */
 
 /** The loft's mini fridge hums quietly (you only hear it up close). */
+/** The mini fridge (mini_fridge.py): click it to grab a drink. Hums when you're close. */
+export function Fridge({ position, rotation, enabled, live }: ToyProps & { live: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  const { handlers } = useHotspot(() => {
+    discover('fridge');
+    const p = worldPos(ref.current, 0.6);
+    playAt(fridge, p.x, p.y, p.z, { ref: 0.8 });
+    window.setTimeout(() => popup(DRINKS[Math.floor(Math.random() * DRINKS.length)], p, '#9fffe0'), 850);
+  }, enabled);
+  return (
+    <group ref={ref} position={position} rotation={rotation} {...handlers}>
+      <Prop src="loft/mini_fridge.glb" />
+      <HitBox size={[0.56, 1.0, 0.56]} position={[0, 0.5, 0]} />
+      <FridgeHum position={[0, 0.4, 0]} live={live} />
+    </group>
+  );
+}
+const DRINKS = ['プシュッ！', 'ラムネ！', 'お茶〜', 'プシュッ！'];
+
 export function FridgeHum({ position, live }: { position: V3; live: boolean }) {
   const ref = useRef<THREE.Group>(null);
   useEmitter(

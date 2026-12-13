@@ -12,7 +12,7 @@ import { FxOnly, LightBeam, LightPool } from './fx';
 import { playAt, ticket } from '../../lib/sound/sfx';
 import { discover } from '../../lib/eggs';
 import { useHotspot, useToy, worldPos } from './toys';
-import { CounterPhone, CrtTv, FridgeHum, Radio, RecordPlayer, StudyCat, SwitchLamp } from './japaneseToys';
+import { CounterPhone, CrtTv, Fridge, Radio, RecordPlayer, StudyCat, SwitchLamp } from './japaneseToys';
 
 /**
  * The Japanese-learning building (docs/DESIGN.md §4.1): an izakaya on the
@@ -916,8 +916,7 @@ function LoftProps({ enabled, live }: { enabled: boolean; live: boolean }) {
       {/* Back wall, under the stats board (where the camera ends up looking): the record
           cabinet, and the fridge just clear of the board's left edge */}
       <RecordPlayer position={[-1.05, y, -D + 0.18 + 0.2]} enabled={enabled} live={live} />
-      <Prop src="loft/mini_fridge.glb" position={[-2.4, y, -D + 0.18 + 0.25]} rotation={[0, 0.12, 0]} />
-      <FridgeHum position={[-2.4, y + 0.4, -D + 0.18 + 0.25]} live={live} />
+      <Fridge position={[-2.4, y, -D + 0.18 + 0.25]} rotation={[0, 0.12, 0]} enabled={enabled} live={live} />
 
       {/* Paper lantern from the ceiling over the table */}
       <SwitchLamp src="loft/lantern.glb" toy="lantern" position={[0.3, ROOF_Y, 0.4]} enabled={enabled} hit={[[0.56, 0.6, 0.56], [0, -0.575, 0]]} />
