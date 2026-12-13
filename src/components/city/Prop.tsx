@@ -39,6 +39,8 @@ export interface PropProps {
   tint?: Record<string, string>;
   /** Make materials with these name substrings glow, e.g. screens. */
   glow?: Record<string, string>;
+  /** Switchable glow: false dims every emissive material (a lamp turned off). */
+  lit?: boolean;
 }
 
 export function Prop(props: PropProps) {
@@ -49,9 +51,10 @@ export function Prop(props: PropProps) {
   );
 }
 
-function PropInner({ src, fit, axis = 'max', anchor = fit === undefined ? 'pivot' : 'bottom', orient, position, rotation, animation, tint, glow }: PropProps) {
+function PropInner({ src, fit, axis = 'max', anchor = fit === undefined ? 'pivot' : 'bottom', orient, position, rotation, animation, tint, glow, lit }: PropProps) {
+  const switchable = lit !== undefined;
   const gltf = useGLTF(url(`models/${src}`));
-  const tintKey = JSON.stringify(tint ?? {}) + JSON.stringify(glow ?? {}) + JSON.stringify(orient ?? []);
+  const tintKey = JSON.stringify(tint ?? {}) + JSON.stringify(glow ?? {}) + JSON.stringify(orient ?? []) + switchable;
 
   const { object, scale, offset } = useMemo(() => {
     // SkeletonUtils.clone handles skinned meshes (the cat) as well as static ones.
@@ -77,6 +80,19 @@ function PropInner({ src, fit, axis = 'max', anchor = fit === undefined ? 'pivot
         mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
       });
     }
+    if (switchable) {
+      // Own copies, so switching this one off leaves other copies of the model alone.
+      object.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const own = (m: THREE.Material) => {
+          const c = m.clone() as THREE.MeshStandardMaterial;
+          c.userData.emissiveOn = c.emissiveIntensity ?? 1;
+          return c;
+        };
+        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+      });
+    }
     if (orient) object.rotation.set(...orient);
     object.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(object);
@@ -95,6 +111,17 @@ function PropInner({ src, fit, axis = 'max', anchor = fit === undefined ? 'pivot
     return { object, scale, offset: offset.map((v) => v * scale) as V3 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gltf.scene, fit, axis, anchor, tintKey]);
+
+  useEffect(() => {
+    if (!switchable) return;
+    object.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of [mesh.material].flat() as THREE.MeshStandardMaterial[]) {
+        if (m.userData.emissiveOn !== undefined) m.emissiveIntensity = lit ? m.userData.emissiveOn : 0.03;
+      }
+    });
+  }, [object, lit, switchable]);
 
   const ref = useRef<THREE.Group>(null);
   const { actions, names } = useAnimations(gltf.animations, ref);

@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { thunder } from './SoundScape';
 import * as THREE from 'three';
 
 /**
@@ -139,6 +140,7 @@ export function Sky({ time }: { time: SkyTime }) {
     const f = flash.current;
     if (t > f.next) {
       f.t = t;
+      thunder();
       f.next = t + 25 + Math.random() * 35;
     }
     const since = t - f.t;

@@ -9,6 +9,10 @@ import { Label } from './Label';
 import { Prop } from './Prop';
 import { CherryTree, Chochin, KumikoWall, NeonCloud, Poster } from './JapaneseDecor';
 import { FxOnly, LightBeam, LightPool } from './fx';
+import { playAt, ticket } from '../../lib/sound/sfx';
+import { discover } from '../../lib/eggs';
+import { useHotspot, useToy, worldPos } from './toys';
+import { CounterPhone, CrtTv, FridgeHum, Radio, RecordPlayer, StudyCat, SwitchLamp } from './japaneseToys';
 
 /**
  * The Japanese-learning building (docs/DESIGN.md §4.1): an izakaya on the
@@ -42,6 +46,8 @@ interface Props {
    * textures load only then, never on the overview (docs/ASSETS.md).
    */
   near: boolean;
+  /** The camera is inside (the interior route): the easter eggs can be clicked. */
+  inside: boolean;
 }
 
 /** Cedar planks (Poly Haven, CC0), re-encoded to 512 px WebP. */
@@ -61,7 +67,7 @@ function useCedar(load: boolean) {
   }, [load]);
 }
 
-export function JapaneseBuilding({ block: b, data, showLabel, labelLayer, near }: Props) {
+export function JapaneseBuilding({ block: b, data, showLabel, labelLayer, near, inside }: Props) {
   // Latch: once loaded, keep the detail so it doesn't pop out on the way back.
   const [detail, setDetail] = useState(near);
   useEffect(() => {
@@ -100,9 +106,9 @@ export function JapaneseBuilding({ block: b, data, showLabel, labelLayer, near }
     <group position={[b.x, 0, b.z]}>
       <Shell mats={mats} />
       <Exterior data={data} mats={mats} detail={detail} />
-      <Izakaya data={data} mats={mats} detail={detail} />
+      <Izakaya data={data} mats={mats} detail={detail} inside={inside} live={near} />
       <Stairs mats={mats} />
-      <Loft data={data} mats={mats} detail={detail} />
+      <Loft data={data} mats={mats} detail={detail} inside={inside} live={near} />
       <Label block={b} y={ROOF_Y + 1.6} visible={showLabel} portal={labelLayer} />
     </group>
   );
@@ -200,35 +206,10 @@ function Wall({
   );
 }
 
-/** Pointer cursor while hovering a hotspot. */
-function useHotspot(onClick: () => void) {
-  const [hovered, setHovered] = useState(false);
-  useEffect(() => {
-    if (!hovered) return;
-    document.body.style.cursor = 'pointer';
-    return () => {
-      document.body.style.cursor = '';
-    };
-  }, [hovered]);
-  return {
-    hovered,
-    handlers: {
-      onPointerOver: (e: ThreeEvent<PointerEvent>) => {
-        e.stopPropagation();
-        setHovered(true);
-      },
-      onPointerOut: () => setHovered(false),
-      onClick: (e: ThreeEvent<MouseEvent>) => {
-        e.stopPropagation();
-        onClick();
-      },
-    },
-  };
-}
-
 /* ------------------------------------------------------------ shell */
 
 function Shell({ mats }: { mats: Mats }) {
+  const lantern = useToy('lantern');
   const ground: [number, number] = [0, LOFT_Y];
   const upper: [number, number] = [LOFT_Y, ROOF_Y];
   return (
@@ -268,7 +249,7 @@ function Shell({ mats }: { mats: Mats }) {
 
       {/* Lights: warm izakaya downstairs, softer lamp light upstairs */}
       <pointLight position={[0.8, 3.0, -0.5]} color="#ffb36b" intensity={18} distance={11} decay={2} />
-      <pointLight position={[0.3, 6.5, 0.3]} color="#ffd9a0" intensity={14} distance={9} decay={2} />
+      <pointLight position={[0.3, 6.5, 0.3]} color="#ffd9a0" intensity={lantern ? 14 : 2} distance={9} decay={2} />
     </group>
   );
 }
@@ -422,7 +403,7 @@ const LEDGE_Y = 1.2; // raised pass ledge along the back of the counter
 const LEDGE_Z = -2.22;
 const FOOD_Z = -1.95; // behind the order tablets
 
-function Izakaya({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; detail: boolean }) {
+function Izakaya({ data, mats, detail, inside, live }: { data: JapaneseBuildingData; mats: Mats; detail: boolean; inside: boolean; live: boolean }) {
   const menu = menuWords(data.words);
 
   return (
@@ -461,7 +442,7 @@ function Izakaya({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mat
         <LightPool position={[-2.9, 0.015, -2.8]} size={2} scale={[0.5, 1.3]} color={PINK} opacity={0.4} />
       </FxOnly>
 
-      {detail && <IzakayaProps data={data} />}
+      {detail && <IzakayaProps data={data} inside={inside} live={live} />}
     </group>
   );
 }
@@ -470,7 +451,7 @@ function Izakaya({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mat
  * Furniture built in Blender (public/models/izakaya, built to scale by
  * tools/blender), plus food, plants and posters (CC0 models, docs/ASSETS.md).
  */
-function IzakayaProps({ data }: { data: JapaneseBuildingData }) {
+function IzakayaProps({ data, inside, live }: { data: JapaneseBuildingData; inside: boolean; live: boolean }) {
   const poster = (id: string, fallback: string) => data.sign[id]?.ja ?? fallback;
   const sway = [0.3, -0.5, 0.1, 0.9, -0.2, 0.6];
   return (
@@ -482,8 +463,8 @@ function IzakayaProps({ data }: { data: JapaneseBuildingData }) {
         <Prop key={x} src="izakaya/stool.glb" position={[x, 0, -1.08 + (i % 2) * 0.05]} rotation={[0, sway[i], 0]} />
       ))}
 
-      {/* The counter phone, between the first two modules' tablets */}
-      <Prop src="izakaya/payphone.glb" position={[(SEATS[1] + SEATS[2]) / 2, SLAB_Y, -1.83]} rotation={[0, 0.08, 0]} />
+      {/* The counter phone, between the first two modules' tablets: click to make a call */}
+      <CounterPhone position={[(SEATS[1] + SEATS[2]) / 2, SLAB_Y, -1.83]} rotation={[0, 0.08, 0]} enabled={inside} />
       {/* On the counter: a dish at a few seats, chopsticks beside */}
       <Prop src="japanese/gyoza.glb" fit={0.3} position={[SEATS[0], SLAB_Y, FOOD_Z]} rotation={[0, Math.PI / 2, 0]} />
       <Prop src="japanese/rice-ball.glb" fit={0.22} position={[SEATS[2], SLAB_Y, FOOD_Z]} />
@@ -495,7 +476,8 @@ function IzakayaProps({ data }: { data: JapaneseBuildingData }) {
       {/* On the pass ledge: plant, soy, the radio, steamers */}
       <Prop src="japanese/pothos-small.glb" fit={0.3} axis="y" position={[-1.3, LEDGE_Y, LEDGE_Z]} />
       <Prop src="japanese/soy.glb" fit={0.1} position={[-0.5, LEDGE_Y, LEDGE_Z]} />
-      <Prop src="izakaya/radio_cassette.glb" position={[0.95, LEDGE_Y, LEDGE_Z + 0.03]} rotation={[0, -0.06, 0]} />
+      {/* The radio plays 夜行FM; click to change station */}
+      <Radio position={[0.95, LEDGE_Y, LEDGE_Z + 0.03]} rotation={[0, -0.06, 0]} enabled={inside} live={live} />
       <Prop src="japanese/steamer.glb" fit={0.2} position={[2.95, LEDGE_Y, LEDGE_Z]} />
       <Prop src="japanese/steamer.glb" fit={0.2} position={[2.95, LEDGE_Y + 0.077, LEDGE_Z]} rotation={[0, 0.4, 0]} />
 
@@ -503,9 +485,9 @@ function IzakayaProps({ data }: { data: JapaneseBuildingData }) {
       <Prop src="izakaya/sake_shelf.glb" position={[-2.35, 1.0, -D + 0.18 + 0.12]} />
       <Prop src="izakaya/beer_crates.glb" position={[2.85, 0, -3.35]} rotation={[0, -0.25, 0]} />
 
-      {/* Screens hung from the ceiling over the counter */}
-      <Prop src="izakaya/crt_tv.glb" position={[2.55, LOFT_Y - 0.2 - 1.04, -1.3]} rotation={[0, -0.5, 0]} />
-      <Prop src="izakaya/crt_tv.glb" position={[-0.95, LOFT_Y - 0.2 - 1.04, -1.25]} rotation={[0, 0.45, 0]} />
+      {/* Screens hung from the ceiling over the counter: click to change channel */}
+      <CrtTv position={[2.55, LOFT_Y - 0.2 - 1.04, -1.3]} rotation={[0, -0.5, 0]} enabled={inside} />
+      <CrtTv position={[-0.95, LOFT_Y - 0.2 - 1.04, -1.25]} rotation={[0, 0.45, 0]} enabled={inside} />
 
       {/* Plants by the door */}
       <Prop src="japanese/potted-plant.glb" fit={0.95} axis="y" position={[-2.95, 0, 3.45]} />
@@ -631,6 +613,7 @@ function TicketMachine3D({ data, mats, detail }: { data: JapaneseBuildingData; m
   const [printed, setPrinted] = useState<string | null>(null);
   const ticketRef = useRef<THREE.Group>(null);
   const printT = useRef(1);
+  const machine = useRef<THREE.Group>(null);
 
   const panelTex = useMemo(() => {
     const c = document.createElement('canvas');
@@ -697,10 +680,17 @@ function TicketMachine3D({ data, mats, detail }: { data: JapaneseBuildingData; m
         return id;
       });
     };
-    document.addEventListener('change', sync);
+    // A ticket being bought (not a page load restoring one) whirrs out of the printer.
+    const buy = (e: Event) => {
+      if (!(e.target as Element | null)?.classList?.contains('ticket-radio')) return;
+      sync();
+      const p = worldPos(machine.current, 0.6);
+      playAt(ticket, p.x, p.y, p.z);
+    };
+    document.addEventListener('change', buy);
     document.addEventListener('astro:page-load', sync);
     return () => {
-      document.removeEventListener('change', sync);
+      document.removeEventListener('change', buy);
       document.removeEventListener('astro:page-load', sync);
     };
   }, []);
@@ -730,6 +720,8 @@ function TicketMachine3D({ data, mats, detail }: { data: JapaneseBuildingData; m
     const row = Math.min(rows - 1, Math.floor((1 - e.uv.y) * rows));
     const word = items[row * cols + col];
     if (!word) return;
+    // Buying from the 3D machine itself (not the panel) is an easter egg.
+    discover('ticket');
     const radio = document.getElementById(`ticket-${word.id}`) as HTMLInputElement | null;
     if (radio) {
       radio.checked = true;
@@ -742,7 +734,7 @@ function TicketMachine3D({ data, mats, detail }: { data: JapaneseBuildingData; m
 
   return (
     // Back against the right wall by the door; local +z (its front) faces into the room.
-    <group position={[W - 0.18 - 0.25, 0, 2.4]} rotation-y={-Math.PI / 2}>
+    <group ref={machine} position={[W - 0.18 - 0.25, 0, 2.4]} rotation-y={-Math.PI / 2}>
       {detail ? (
         <Prop src="izakaya/ticket_machine.glb" />
       ) : (
@@ -800,8 +792,10 @@ function Stairs({ mats }: { mats: Mats }) {
 
 /* ------------------------------------------------------------ upstairs: study loft */
 
-function Loft({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; detail: boolean }) {
+function Loft({ data, mats, detail, inside, live }: { data: JapaneseBuildingData; mats: Mats; detail: boolean; inside: boolean; live: boolean }) {
   const y = LOFT_Y;
+  const deskLamp = useToy('deskLamp');
+  const lantern = useToy('lantern');
   const statsTex = useMemo(() => {
     const title = data.sign.stats?.ja ?? '勉強の記録';
     return textTexture(
@@ -854,11 +848,11 @@ function Loft({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; 
       </group>
 
       {/* Desk lamp glow (the desk and lamp are models, below) */}
-      <pointLight position={[1.1, y + 1.05, -3.35]} color="#ffcf8a" intensity={3} distance={3} decay={2} />
+      <pointLight position={[1.1, y + 1.05, -3.35]} color="#ffcf8a" intensity={deskLamp ? 3 : 0} distance={3} decay={2} />
       <FxOnly>
-        <LightBeam position={[1.08, y + 1.08, -3.4]} length={0.32} radius={0.32} color="#ffcf8a" opacity={0.3} />
-        <LightPool position={[1.25, y + 0.745, -3.35]} size={1.2} color="#ffcf8a" opacity={0.35} />
-        <LightPool position={[0.4, y + 0.025, 0.4]} size={3} color="#ffd9a0" opacity={0.18} />
+        {deskLamp && <LightBeam position={[1.08, y + 1.08, -3.4]} length={0.32} radius={0.32} color="#ffcf8a" opacity={0.3} />}
+        {deskLamp && <LightPool position={[1.25, y + 0.745, -3.35]} size={1.2} color="#ffcf8a" opacity={0.35} />}
+        {lantern && <LightPool position={[0.4, y + 0.025, 0.4]} size={3} color="#ffd9a0" opacity={0.18} />}
         <LightPool position={[0.4, y + 0.02, 0.4]} size={1.5} color="#46e8ff" opacity={0.15} />
       </FxOnly>
 
@@ -883,7 +877,7 @@ function Loft({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; 
         </>
       )}
 
-      {detail && <LoftProps />}
+      {detail && <LoftProps enabled={inside} live={live} />}
     </group>
   );
 }
@@ -893,7 +887,7 @@ function Loft({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; 
  * tools/blender), plus books, the cat, shoji and plants (CC0 models,
  * docs/ASSETS.md).
  */
-function LoftProps() {
+function LoftProps({ enabled, live }: { enabled: boolean; live: boolean }) {
   const y = LOFT_Y;
   const desk = y + 0.74;
   const table = y + 0.2; // chabudai top
@@ -903,7 +897,7 @@ function LoftProps() {
     <group>
       {/* Desk against the back wall, lamp on its left end */}
       <Prop src="loft/study_desk.glb" position={[1.65, y, -D + 0.18 + 0.35]} />
-      <Prop src="loft/desk_lamp.glb" position={[0.95, desk, -3.6]} rotation={[0, 0.5, 0]} />
+      <SwitchLamp src="loft/desk_lamp.glb" toy="deskLamp" position={[0.95, desk, -3.6]} rotation={[0, 0.5, 0]} enabled={enabled} hit={[[0.26, 0.5, 0.42], [0, 0.25, 0.1]]} />
       <Prop src="japanese/books.glb" fit={0.3} position={[0.88, desk, -3.28]} />
       <Prop src="japanese/open-book.glb" fit={0.36} position={[1.3, desk, -3.3]} rotation={[0, 0.15, 0]} />
       <Prop src="japanese/cup-tea.glb" fit={0.14} position={[2.48, desk, -3.25]} />
@@ -914,15 +908,16 @@ function LoftProps() {
       <Prop src="loft/zabuton.glb" position={[0.4, y, 1.35]} rotation={[0, -0.08, 0]} />
       <Prop src="loft/kettle_set.glb" position={[0.25, table, 0.3]} rotation={[0, 0.5, 0]} />
       {/* The study cat, idling on the cushion, facing where the camera ends up (-1, 2.4) */}
-      <Prop src="japanese/cat.glb" fit={0.55} position={[0.4, y + 0.09, -0.55]} rotation={[0, -0.5, 0]} animation="Idle" />
+      <StudyCat position={[0.4, y + 0.09, -0.55]} rotation={[0, -0.5, 0]} enabled={enabled} />
 
       {/* Right wall: bookshelf, the record corner, the fridge */}
       <Prop src="loft/bookshelf.glb" position={[wallX - 0.16, y, 0.225]} rotation={faceRoom} />
-      <Prop src="loft/hifi_cabinet.glb" position={[wallX - 0.2, y, 1.5]} rotation={faceRoom} />
+      <RecordPlayer position={[wallX - 0.2, y, 1.5]} rotation={faceRoom} enabled={enabled} live={live} />
       <Prop src="loft/mini_fridge.glb" position={[wallX - 0.25, y, 2.3]} rotation={faceRoom} />
+      <FridgeHum position={[wallX - 0.25, y + 0.4, 2.3]} live={live} />
 
       {/* Paper lantern from the ceiling over the table */}
-      <Prop src="loft/lantern.glb" position={[0.3, ROOF_Y, 0.4]} />
+      <SwitchLamp src="loft/lantern.glb" toy="lantern" position={[0.3, ROOF_Y, 0.4]} enabled={enabled} hit={[[0.56, 0.6, 0.56], [0, -0.575, 0]]} />
 
       {/* Shoji panel on the left wall, a sliding closet door on the right */}
       <Prop src="japanese/shoji-interior.glb" fit={2.5} axis="y" anchor="back" position={[-W + 0.18, y + 1.25, -2.75]} rotation={[0, Math.PI / 2, 0]} />

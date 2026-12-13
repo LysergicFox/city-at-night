@@ -28,6 +28,8 @@ import { NightMarket } from './NightMarket';
 import { JAPANESE_PATH, JAPANESE_SECTIONS, samplePath, sectionProgress } from './paths';
 import { FxContext, Grade, LightPool, NeonEnvironment, patchHeightFog } from './fx';
 import { makePuddlesReflect, PUDDLE_TILE, puddleTextures, Rain } from './weather';
+import { SoundScape } from './SoundScape';
+import { Popups } from './toys';
 
 /**
  * The 3D city (docs/DESIGN.md §2–§4): procedural buildings, neon signs, one
@@ -141,6 +143,7 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
                 showLabel={overview}
                 labelLayer={labelLayer}
                 near={route.startsWith('interests/japanese') || route.startsWith('districts/market')}
+                inside={path === 'interests/japanese'}
               />
             );
           }
@@ -152,6 +155,8 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
         <CameraRig layout={layout} route={route} look={lookTarget} fx={fx} skyTime={skyTime} />
         {fx && <Sky time={skyTime} />}
         <ReadySignal onReady={onReady} />
+        <SoundScape layout={layout} wet={fx} />
+        <Popups />
         <FocusFollow dof={dof} target={lookTarget} />
 
         {/* Effects that aren't enabled render as empty fragments (the composer needs elements). */}

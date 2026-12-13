@@ -7,6 +7,10 @@ import { url } from '../../lib/url';
 import { CROSS_HALF, crossStreetX, cityFillers, type Filler } from './density';
 import { FxOnly, LightPool } from './fx';
 import { Prop } from './Prop';
+import { setPos, sound } from '../../lib/sound/engine';
+import { honk, playAt, vend } from '../../lib/sound/sfx';
+import { discover } from '../../lib/eggs';
+import { popup, useHotspot, useSoundReady, worldPos } from './toys';
 
 /**
  * Street level (Blender props from tools/blender/props/street): lamps, wall
@@ -430,6 +434,32 @@ function Stander({ p }: { p: Standing }) {
   );
 }
 
+/* ================================================================ vending */
+
+const DRINKS = ['ガコン！', 'ガコン！', 'ゴトン！'];
+
+/** Easter egg: click a vending machine and a can drops into the tray. */
+function VendingMachine({ v }: { v: Placed }) {
+  const ref = useRef<THREE.Group>(null);
+  const busy = useRef(false);
+  const { handlers } = useHotspot(() => {
+    if (busy.current) return;
+    busy.current = true;
+    discover('vending');
+    const p = worldPos(ref.current, 0.5);
+    playAt(vend, p.x, p.y, p.z, { ref: 2 });
+    window.setTimeout(() => {
+      popup(DRINKS[Math.floor(Math.random() * DRINKS.length)], worldPos(ref.current, 0.9), '#7ff6ff');
+      busy.current = false;
+    }, 600);
+  });
+  return (
+    <group ref={ref} position={[v.x, 0, v.z]} rotation={[0, v.ry, 0]} {...handlers}>
+      <Prop src="street/vending_machine.glb" />
+    </group>
+  );
+}
+
 /* ================================================================ traffic */
 
 /** Cross-street signal: green for traffic, then amber, then red (seconds). */
@@ -453,13 +483,23 @@ interface CarState {
 function Car({ src, register }: { src: string; register: (g: THREE.Group | null, mats: THREE.Material[]) => void }) {
   const { object, mats } = useFadingModel(src);
   const ref = useRef<THREE.Group>(null);
+  // Easter egg: click a car and it toots its horn.
+  const { handlers } = useHotspot(() => {
+    const p = worldPos(ref.current, 1.0);
+    playAt(honk, p.x, p.y, p.z, { ref: 3 });
+    discover('honk');
+    popup(src === 'scooter' ? 'ピッ' : 'プップー', p.add(new THREE.Vector3(0, 0.8, 0)), '#ffd06a');
+  });
   useEffect(() => {
     register(ref.current, mats);
     return () => register(null, []);
   }, [register, mats]);
   return (
     <group ref={ref}>
-      <primitive object={object} />
+      {/* Clicks on the body only, not its light on the road */}
+      <group {...handlers}>
+        <primitive object={object} />
+      </group>
       <FxOnly>
         {/* Headlights on the wet road ahead, tail lights behind. */}
         <LightPool position={[0, 0.03, CAR_LEN[src] / 2 + 2.6]} size={4} scale={[0.6, 1.3]} color="#dfefff" opacity={0.32} />
@@ -473,7 +513,7 @@ function Car({ src, register }: { src: string; register: (g: THREE.Group | null,
  * Traffic on the cross street, keeping left, both ways. Cars follow the car
  * ahead and stop for the signal at the main-street junction.
  */
-function Traffic({ cx, perLane }: { cx: number; perLane: number }) {
+function Traffic({ cx, perLane, wet }: { cx: number; perLane: number; wet: boolean }) {
   const types = ['taxi', 'kei_car', 'delivery_van', 'scooter', 'taxi', 'kei_car'];
   const lanes = useMemo(
     () =>
@@ -505,9 +545,12 @@ function Traffic({ cx, perLane }: { cx: number; perLane: number }) {
     [lanes],
   );
 
+  const voices = useEngineVoices(lanes);
+
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const light = signalState(clock.elapsedTime);
+    const audible = sound.running;
     for (const lane of lanes) {
       const order = [...lane.cars].sort((a, b) => a.s - b.s);
       order.forEach((c, i) => {
@@ -529,7 +572,10 @@ function Traffic({ cx, perLane }: { cx: number; perLane: number }) {
         const z = lane.dir * (c.s - LANE_LEN / 2);
         h.g.position.set(lane.x, 0, z);
         h.g.rotation.y = lane.dir > 0 ? 0 : Math.PI;
-        setOpacity(h.mats, edgeFade(c.s, LANE_LEN, 6));
+        const fade = edgeFade(c.s, LANE_LEN, 6);
+        setOpacity(h.mats, fade);
+        const voice = audible && voices.current.get(c);
+        if (voice) voice.update(lane.x, z, c.v, fade, wet);
       });
     }
   });
@@ -575,6 +621,63 @@ function SignalLamps() {
       <mesh ref={green} geometry={disc} material={mats.green} position={lampAt(2.21)} rotation={[0, -Math.PI / 2, 0]} />
     </group>
   );
+}
+
+/**
+ * Each car's engine and tyre hiss, placed at the car: a low saw whose pitch
+ * follows its speed, and wet-road noise that grows as it goes faster.
+ */
+function useEngineVoices(lanes: { cars: CarState[] }[]) {
+  const ready = useSoundReady();
+  const voices = useRef(new Map<CarState, { update: (x: number, z: number, v: number, fade: number, wet: boolean) => void }>());
+  useEffect(() => {
+    if (!ready) return;
+    const ctx = sound.ctx!;
+    const stops: (() => void)[] = [];
+    for (const c of lanes.flatMap((l) => l.cars)) {
+      const pan = sound.panner(0, 0.5, 0, { ref: 2.5, rolloff: 1.3, bus: sound.amb });
+      const scooter = c.src === 'scooter';
+      const o = ctx.createOscillator();
+      o.type = scooter ? 'square' : 'sawtooth';
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = scooter ? 500 : 240;
+      const eg = ctx.createGain();
+      eg.gain.value = 0;
+      o.connect(lp).connect(eg).connect(pan);
+      const n = ctx.createBufferSource();
+      n.buffer = sound.noise.pink;
+      n.loop = true;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1300;
+      bp.Q.value = 0.6;
+      const hg = ctx.createGain();
+      hg.gain.value = 0;
+      n.connect(bp).connect(hg).connect(pan);
+      o.start();
+      n.start(0, Math.random() * 3);
+      voices.current.set(c, {
+        update(x, z, v, fade, wet) {
+          const t = ctx.currentTime;
+          setPos(pan, x, 0.5, z);
+          o.frequency.setTargetAtTime((scooter ? 70 : 34) + v * (scooter ? 14 : 6), t, 0.15);
+          eg.gain.setTargetAtTime((0.035 + v * 0.004) * fade, t, 0.1);
+          hg.gain.setTargetAtTime(v * (wet ? 0.014 : 0.005) * fade, t, 0.1);
+        },
+      });
+      stops.push(() => {
+        o.stop();
+        n.stop();
+        pan.disconnect();
+      });
+    }
+    return () => {
+      stops.forEach((f) => f());
+      voices.current.clear();
+    };
+  }, [ready, lanes]);
+  return voices;
 }
 
 /* ================================================================ road */
@@ -736,7 +839,7 @@ export function Street({
             <Prop key={`b${i}`} src="street/bollard.glb" position={[b.x, 0, b.z]} />
           ))}
           {plan.vending.map((v, i) => (
-            <Prop key={`v${i}`} src="street/vending_machine.glb" position={[v.x, 0, v.z]} rotation={[0, v.ry, 0]} />
+            <VendingMachine key={`v${i}`} v={v} />
           ))}
           {plan.signals.map((s, i) => (
             <group key={`s${i}`} position={[s.x, 0, s.z]} rotation={[0, s.ry, 0]}>
@@ -755,7 +858,7 @@ export function Street({
               <Walker walk={w} src="pedestrian_umbrella" />
             </Suspense>
           ))}
-          <Traffic cx={cx} perLane={high ? 3 : 2} />
+          <Traffic cx={cx} perLane={high ? 3 : 2} wet={wet} />
         </>
       )}
     </group>

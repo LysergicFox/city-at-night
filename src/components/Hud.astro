@@ -2,6 +2,7 @@
 /** Always-on HUD (docs/DESIGN.md §7): identity, contact links, resume. Works in every layer. */
 import { site } from '../data/site';
 import { url } from '../lib/url';
+import { EGGS } from '../lib/eggs';
 ---
 
 <header class="hud">
@@ -25,17 +26,138 @@ import { url } from '../lib/url';
     </ul>
   </nav>
 </header>
+<!-- Fixed controls sit outside <header>: its backdrop-filter would pin a fixed child to it. -->
+<!-- Sound: off until the visitor turns it on (src/lib/sound/engine.ts). Shown with the 3D city. -->
+<button type="button" class="sound-toggle" aria-pressed="false" aria-label="Sound off" title="Sound off">
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"></path>
+    <g class="sound-waves" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M15.5 9.2a4 4 0 0 1 0 5.6"></path>
+      <path d="M18 6.8a7.4 7.4 0 0 1 0 10.4"></path>
+    </g>
+    <path class="sound-x" d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+  </svg>
+</button>
 <!--
-  Comparison toggle for the cinematic pass (src/lib/fx.ts); shown only after ?fx
-  has been used. Outside <header>: its backdrop-filter would pin a fixed child to it.
+  Easter eggs found (src/lib/eggs.ts, listed in docs/EASTER_EGGS.md): a counter,
+  a list of what's been found (the rest stay ???), and a toast for each new one.
 -->
+<div class="eggs">
+  <button type="button" class="egg-counter" aria-expanded="false" aria-controls="egg-list" title="Easter eggs found">
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path d="M12 2.5c-3.7 0-6.8 5.6-6.8 10.4a6.8 6.8 0 0 0 13.6 0C18.8 8.1 15.7 2.5 12 2.5z" fill="currentColor"></path>
+      <path d="M6.4 12.2l2.4 1.6 2.2-1.8 2.2 1.8 2.2-1.8 2.2 1.6" fill="none" stroke="#07060d" stroke-width="1.3" stroke-linejoin="round"></path>
+    </svg>
+    <span><span class="egg-count">0</span>/{EGGS.length}</span>
+  </button>
+  <div class="egg-list" id="egg-list" hidden>
+    <p class="egg-head">Easter eggs</p>
+    <ul></ul>
+    <p class="egg-hint">Try clicking things in the city.</p>
+    <button type="button" class="egg-reset">Reset</button>
+  </div>
+  <p class="egg-toast" role="status" aria-live="polite"></p>
+</div>
+<!-- Comparison toggle for the cinematic pass (src/lib/fx.ts); shown only after ?fx has been used. -->
 <button type="button" class="fx-toggle" aria-label="Toggle cinematic effects">
   FX <span class="fx-on">on</span><span class="fx-off">off</span>
 </button>
 
 <script>
+  import { sound } from '../lib/sound/engine';
+  import { EGGS, EGG_EVENT, found, resetEggs, type EggDetail } from '../lib/eggs';
+
+  // The button is re-rendered on every page swap: keep it showing the engine's state.
+  const show = (on: boolean) => {
+    for (const b of document.querySelectorAll('.sound-toggle')) {
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
+      b.setAttribute('title', on ? 'Sound on' : 'Sound off');
+    }
+  };
+  sound.subscribe(show);
+  document.addEventListener('astro:page-load', () => show(sound.enabled));
+  sound.restore();
+  show(sound.enabled);
+
+  // Easter eggs: the counter and list are re-rendered from storage after every swap.
+  const renderEggs = () => {
+    const ids = found();
+    for (const el of document.querySelectorAll('.egg-count')) el.textContent = String(ids.size);
+    for (const b of document.querySelectorAll('.egg-counter')) {
+      b.setAttribute('aria-label', `Easter eggs found: ${ids.size} of ${EGGS.length}`);
+      b.classList.toggle('egg-complete', ids.size === EGGS.length);
+    }
+    for (const ul of document.querySelectorAll('.egg-list ul')) {
+      ul.replaceChildren(
+        ...EGGS.map((egg) => {
+          const li = document.createElement('li');
+          if (ids.has(egg.id)) {
+            li.textContent = egg.name;
+            const where = document.createElement('small');
+            where.textContent = egg.where;
+            li.append(where);
+          } else {
+            li.textContent = '???';
+            li.className = 'egg-locked';
+          }
+          return li;
+        }),
+      );
+    }
+  };
+  let toastTimer = 0;
+  window.addEventListener(EGG_EVENT, (e) => {
+    renderEggs();
+    const d = (e as CustomEvent<EggDetail | null>).detail;
+    if (!d) return;
+    const done = d.count === EGGS.length;
+    for (const t of document.querySelectorAll('.egg-toast')) {
+      t.textContent = done ? `All ${EGGS.length} easter eggs found!` : `Easter egg found: ${d.egg.name}`;
+      t.classList.add('show');
+    }
+    for (const b of document.querySelectorAll('.egg-counter')) {
+      b.classList.remove('egg-pop');
+      void (b as HTMLElement).offsetWidth; // restart the animation
+      b.classList.add('egg-pop');
+    }
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => document.querySelectorAll('.egg-toast').forEach((t) => t.classList.remove('show')), 3200);
+  });
+  document.addEventListener('astro:page-load', renderEggs);
+  renderEggs();
+
+  const setListOpen = (open: boolean) => {
+    for (const l of document.querySelectorAll<HTMLElement>('.egg-list')) l.hidden = !open;
+    for (const b of document.querySelectorAll('.egg-counter')) b.setAttribute('aria-expanded', String(open));
+    for (const r of document.querySelectorAll('.egg-reset')) r.textContent = 'Reset';
+  };
+
   // Delegated, so it keeps working across ClientRouter page swaps.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setListOpen(false);
+  });
   document.addEventListener('click', (e) => {
+    const target = e.target as Element;
+    if (target.closest?.('.egg-counter')) {
+      setListOpen(target.closest('.egg-counter')!.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
+    const reset = target.closest?.('.egg-reset');
+    if (reset) {
+      // Two clicks, so it can't happen by accident.
+      if (reset.textContent === 'Reset') reset.textContent = 'Click again to reset';
+      else {
+        resetEggs();
+        setListOpen(false);
+      }
+      return;
+    }
+    if (!target.closest?.('.egg-list')) setListOpen(false);
+    if (target.closest?.('.sound-toggle')) {
+      sound.toggle();
+      return;
+    }
     if (!(e.target as Element).closest?.('.fx-toggle')) return;
     const next = document.documentElement.dataset.fx === 'on' ? '0' : '1';
     const u = new URL(location.href);
@@ -46,10 +168,236 @@ import { url } from '../lib/url';
 </script>
 
 <style>
-  .fx-toggle {
+  .sound-toggle {
     display: none;
     position: fixed;
     left: 1rem;
+    bottom: 1rem;
+    z-index: 30;
+    width: 2.4rem;
+    height: 2.4rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: var(--text);
+    background: #07060dcc;
+    border: 1px solid #ffffff33;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    opacity: 0.75;
+    transition:
+      opacity 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .sound-toggle:hover,
+  .sound-toggle:focus-visible {
+    opacity: 1;
+  }
+  :global(html[data-quality='high']) .sound-toggle,
+  :global(html[data-quality='medium']) .sound-toggle {
+    display: inline-flex;
+  }
+  .sound-toggle[aria-pressed='true'] {
+    opacity: 1;
+    color: #46e8ff;
+    border-color: #46e8ff88;
+    box-shadow: 0 0 12px #46e8ff44;
+  }
+  /* Phones: the content panel fills the bottom, so sit in the header's empty corner. */
+  @media (max-width: 700px) {
+    .sound-toggle {
+      top: 0.7rem;
+      right: 0.9rem;
+      bottom: auto;
+      left: auto;
+    }
+  }
+  .sound-toggle[aria-pressed='true'] .sound-x,
+  .sound-toggle[aria-pressed='false'] .sound-waves {
+    display: none;
+  }
+  .eggs {
+    display: none;
+    position: fixed;
+    left: 3.9rem;
+    bottom: 1rem;
+    z-index: 30;
+  }
+  :global(html[data-quality='high']) .eggs,
+  :global(html[data-quality='medium']) .eggs {
+    display: block;
+  }
+  .egg-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 2.4rem;
+    padding: 0 0.8rem;
+    font: 600 0.85rem/1 var(--font-display, system-ui);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--text);
+    background: #07060dcc;
+    border: 1px solid #ffffff33;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    opacity: 0.75;
+    transition:
+      opacity 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .egg-counter svg {
+    color: #ffb0d8;
+  }
+  .egg-counter:hover,
+  .egg-counter:focus-visible,
+  .egg-counter[aria-expanded='true'] {
+    opacity: 1;
+  }
+  .egg-counter.egg-complete {
+    opacity: 1;
+    color: var(--neon-gold);
+    border-color: #ffc85788;
+    box-shadow: 0 0 12px #ffc85744;
+  }
+  .egg-counter.egg-complete svg {
+    color: var(--neon-gold);
+  }
+  .egg-pop {
+    animation: egg-pop 0.6s ease;
+  }
+  @keyframes egg-pop {
+    0% {
+      transform: scale(1);
+      box-shadow: 0 0 0 #ffb0d800;
+    }
+    35% {
+      transform: scale(1.18);
+      box-shadow: 0 0 18px #ffb0d8aa;
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  .egg-list {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 0.5rem);
+    width: 15rem;
+    padding: 0.75rem 0.9rem;
+    background: #0c0a18ee;
+    border: 1px solid #ffffff26;
+    border-radius: 0.75rem;
+    backdrop-filter: blur(8px);
+    font-size: 0.85rem;
+  }
+  .egg-list[hidden] {
+    display: none;
+  }
+  .egg-head {
+    margin: 0 0 0.5rem;
+    font: 600 0.8rem var(--font-display, system-ui);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #ffb0d8;
+  }
+  .egg-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.3rem;
+  }
+  /* List items are built by the script, so they need :global (no scoped attribute). */
+  .egg-list :global(li) {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .egg-list :global(li small) {
+    opacity: 0.55;
+  }
+  .egg-list :global(li.egg-locked) {
+    opacity: 0.4;
+    letter-spacing: 0.15em;
+  }
+  .egg-hint {
+    margin: 0.6rem 0 0;
+    font-size: 0.75rem;
+    opacity: 0.6;
+  }
+  .egg-reset {
+    margin-top: 0.5rem;
+    padding: 0;
+    font: inherit;
+    font-size: 0.75rem;
+    color: var(--text);
+    opacity: 0.6;
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .egg-reset:hover,
+  .egg-reset:focus-visible {
+    opacity: 1;
+  }
+  .egg-toast {
+    position: absolute;
+    left: calc(100% + 0.5rem);
+    bottom: 0.35rem;
+    margin: 0;
+    padding: 0.4rem 0.75rem;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    color: #ffe3f4;
+    background: #2a0f3add;
+    border: 1px solid #ffb0d866;
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-0.4rem);
+    transition:
+      opacity 0.3s ease,
+      transform 0.3s ease;
+  }
+  .egg-toast.show {
+    opacity: 1;
+    transform: none;
+  }
+  .egg-toast:empty {
+    display: none;
+  }
+  /* Phones: up in the header beside the speaker; the list and toast drop down. */
+  @media (max-width: 700px) {
+    .eggs {
+      top: 0.7rem;
+      right: 3.7rem;
+      bottom: auto;
+      left: auto;
+    }
+    .egg-list {
+      left: auto;
+      right: 0;
+      top: calc(100% + 0.5rem);
+      bottom: auto;
+    }
+    .egg-toast {
+      left: auto;
+      right: 0;
+      top: calc(100% + 0.5rem);
+      bottom: auto;
+      transform: translateY(-0.3rem);
+    }
+  }
+  .fx-toggle {
+    display: none;
+    position: fixed;
+    left: 9rem;
     bottom: 1rem;
     z-index: 30;
     padding: 0.4rem 0.8rem;
