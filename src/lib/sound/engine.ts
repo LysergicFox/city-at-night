@@ -73,7 +73,10 @@ class SoundEngine {
   }
 
   toggle() {
-    this.setEnabled(!this.on);
+    // After a reload the button shows "on" while sound waits for a gesture: a
+    // click on it then means "start", not "turn off".
+    if (this.on && !this.running) this.setEnabled(true);
+    else this.setEnabled(!this.on);
   }
 
   /**
