@@ -1,4 +1,5 @@
 import { sound, type Noise } from './engine';
+import { purrSamples } from './purr';
 
 /**
  * One-shot effects for the city's easter eggs, all synthesised. Each takes an
@@ -85,37 +86,18 @@ export const meow: Fx = (ctx, out) => {
   return dur;
 };
 
-/** A contented purr: low rumbling pulses, in and out breaths. */
-export const purr: Fx = (ctx, out, noise) => {
-  const t = ctx.currentTime + 0.02;
-  const dur = 2.4;
+/** A contented purr, two breaths long (the samples come from purr.ts). */
+export const purr: Fx = (ctx, out) => {
+  const samples = purrSamples(ctx.sampleRate);
+  const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+  buf.getChannelData(0).set(samples);
   const s = ctx.createBufferSource();
-  s.buffer = noise.brown;
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 320;
-  const am = ctx.createGain();
-  am.gain.value = 0.5;
-  const pulse = ctx.createOscillator();
-  pulse.type = 'square';
-  pulse.frequency.value = 26;
-  const depth = ctx.createGain();
-  depth.gain.value = 0.5;
-  pulse.connect(depth).connect(am.gain);
+  s.buffer = buf;
   const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  for (let i = 0; i < 3; i++) {
-    const b = t + i * 0.8;
-    g.gain.exponentialRampToValueAtTime(0.9, b + 0.25);
-    g.gain.exponentialRampToValueAtTime(0.2, b + 0.75);
-  }
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(lp).connect(am).connect(g).connect(out);
-  s.start(t, Math.random());
-  pulse.start(t);
-  s.stop(t + dur + 0.1);
-  pulse.stop(t + dur + 0.1);
-  return dur;
+  g.gain.value = 0.9;
+  s.connect(g).connect(out);
+  s.start(ctx.currentTime + 0.02);
+  return buf.duration;
 };
 
 /** A light switch / button: a tiny two-part click. */
