@@ -131,6 +131,9 @@ def lathe(name, profile, mat=None, location=(0, 0, 0), verts=32):
 
 def tube(name, points, radius, mat=None, resolution=5, bevel_res=2, closed=False):
     """A pipe/cable/rod along a smooth path through `points`."""
+    if closed:
+        # Rings from ring_pts already have plenty of points: keep ~80 segments.
+        resolution = max(1, min(resolution, round(80 / max(len(points), 1))))
     cu = bpy.data.curves.new(name, "CURVE")
     cu.dimensions = "3D"
     cu.bevel_depth = radius

@@ -824,7 +824,7 @@ function Loft({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; 
     const out: { x: number; y: number; z: number; h: number; w: number; color: string }[] = [];
     for (let shelf = 0; shelf < 3; shelf++) {
       let z = -0.4;
-      while (z < 2.3) {
+      while (z < 0.85) {
         const w = 0.05 + rand() * 0.06;
         const h = 0.28 + rand() * 0.14;
         out.push({ x: W - 0.32, y: y + 0.32 + shelf * 0.55 + h / 2, z: z + w / 2, h, w, color: colors[Math.floor(rand() * colors.length)] });
@@ -840,77 +840,96 @@ function Loft({ data, mats, detail }: { data: JapaneseBuildingData; mats: Mats; 
 
   return (
     <group>
-      {/* Stats chalkboard on the back wall: click to jump to the stats panel */}
+      {/* Stats screen on the back wall: click to jump to the stats panel */}
       <group position={[-1.1, y + 1.5, -3.79]}>
         <mesh {...handlers}>
           <planeGeometry args={[1.9, 1.25]} />
           <meshStandardMaterial map={statsTex} roughness={0.95} emissive="#ffffff" emissiveMap={statsTex} emissiveIntensity={hovered ? 0.5 : 0.25} />
         </mesh>
-        <Box min={[-1.0, -0.68, -0.02]} max={[1.0, 0.68, 0]} material={mats.trim} />
+        {detail ? (
+          <Prop src="loft/stats_board.glb" />
+        ) : (
+          <Box min={[-1.0, -0.68, -0.02]} max={[1.0, 0.68, 0]} material={mats.trim} />
+        )}
       </group>
 
-      {/* Study desk (its books, notebook, tea and lamp are models, below) */}
-      <Box min={[0.7, y, -3.75]} max={[2.6, y + 0.74, -3.05]} material={mats.counter} />
-      <pointLight position={[2.4, y + 1.1, -3.5]} color="#ffcf8a" intensity={3} distance={3} decay={2} />
+      {/* Desk lamp glow (the desk and lamp are models, below) */}
+      <pointLight position={[1.1, y + 1.05, -3.35]} color="#ffcf8a" intensity={3} distance={3} decay={2} />
       <FxOnly>
-        <LightBeam position={[2.4, y + 1.2, -3.5]} length={0.46} radius={0.4} color="#ffcf8a" opacity={0.3} />
-        <LightPool position={[2.0, y + 0.745, -3.4]} size={1.4} color="#ffcf8a" opacity={0.35} />
+        <LightBeam position={[1.08, y + 1.08, -3.4]} length={0.32} radius={0.32} color="#ffcf8a" opacity={0.3} />
+        <LightPool position={[1.25, y + 0.745, -3.35]} size={1.2} color="#ffcf8a" opacity={0.35} />
         <LightPool position={[0.4, y + 0.025, 0.4]} size={3} color="#ffd9a0" opacity={0.18} />
+        <LightPool position={[0.4, y + 0.02, 0.4]} size={1.5} color="#46e8ff" opacity={0.15} />
       </FxOnly>
 
-      {/* Low table (chabudai) with cushions and tea */}
-      <mesh position={[0.4, y + 0.17, 0.4]} material={mats.counter}>
-        <cylinderGeometry args={[0.6, 0.6, 0.06, 24]} />
-      </mesh>
-      <mesh position={[0.4, y + 0.08, 0.4]} material={mats.trim}>
-        <cylinderGeometry args={[0.05, 0.05, 0.16, 8]} />
-      </mesh>
-      {[
-        [0.4, -0.55],
-        [0.4, 1.35],
-      ].map(([x, z]) => (
-        <Box key={z} min={[x - 0.32, y + 0.02, z - 0.32]} max={[x + 0.32, y + 0.1, z + 0.32]} material={mats.cushion} />
-      ))}
-
-      {/* Bookshelf on the right wall */}
-      <Box min={[W - 0.5, y, -0.5]} max={[W - 0.18, y + 1.9, 2.4]} material={mats.trim} />
-      {books.map((bk, i) => (
-        <mesh key={i} position={[bk.x, bk.y, bk.z]}>
-          <boxGeometry args={[0.22, bk.h, bk.w]} />
-          <meshStandardMaterial color={bk.color} roughness={0.9} />
-        </mesh>
-      ))}
-
-      {/* Paper lantern hanging from the ceiling */}
-      <Chochin position={[0.3, y + 3.0, 0.4]} height={0.55} color="#ffe6c8" />
+      {/* Stand-ins until the Blender props load (docs/ASSETS.md) */}
+      {!detail && (
+        <>
+          <Box min={[0.7, y, -3.82]} max={[2.6, y + 0.74, -3.12]} material={mats.counter} />
+          <mesh position={[0.4, y + 0.17, 0.4]} material={mats.counter}>
+            <cylinderGeometry args={[0.6, 0.6, 0.06, 24]} />
+          </mesh>
+          {[-0.55, 1.35].map((z) => (
+            <Box key={z} min={[0.08, y + 0.02, z - 0.3]} max={[0.72, y + 0.1, z + 0.3]} material={mats.cushion} />
+          ))}
+          <Box min={[W - 0.5, y, -0.5]} max={[W - 0.18, y + 1.9, 0.95]} material={mats.trim} />
+          {books.map((bk, i) => (
+            <mesh key={i} position={[bk.x, bk.y, bk.z]}>
+              <boxGeometry args={[0.22, bk.h, bk.w]} />
+              <meshStandardMaterial color={bk.color} roughness={0.9} />
+            </mesh>
+          ))}
+          <Chochin position={[0.3, y + 3.0, 0.4]} height={0.55} color="#ffe6c8" />
+        </>
+      )}
 
       {detail && <LoftProps />}
     </group>
   );
 }
 
-/** Study things, a resident cat, shoji and plants (CC0 models, docs/ASSETS.md). */
+/**
+ * Furniture built in Blender (public/models/loft, built to scale by
+ * tools/blender), plus books, the cat, shoji and plants (CC0 models,
+ * docs/ASSETS.md).
+ */
 function LoftProps() {
   const y = LOFT_Y;
   const desk = y + 0.74;
   const table = y + 0.2; // chabudai top
+  const wallX = W - 0.18; // right wall, inner face
+  const faceRoom = [0, -Math.PI / 2, 0] as V3; // a model's front (+z) turned toward -x
   return (
     <group>
-      <Prop src="japanese/books.glb" fit={0.34} position={[1.0, desk, -3.42]} />
-      <Prop src="japanese/open-book.glb" fit={0.42} position={[1.7, desk, -3.36]} />
-      <Prop src="japanese/table-lamp.glb" fit={0.5} axis="y" position={[2.4, desk, -3.55]} />
-      <Prop src="japanese/cup-tea.glb" fit={0.15} position={[2.05, desk, -3.22]} />
-      <Prop src="japanese/kettle.glb" fit={0.24} position={[0.25, table, 0.3]} />
-      <Prop src="japanese/cup-tea.glb" fit={0.13} position={[0.62, table, 0.5]} rotation={[0, 2, 0]} />
-      {/* The study cat, idling on the cushion in view of the desk */}
-      <Prop src="japanese/cat.glb" fit={0.55} position={[0.4, y + 0.1, -0.55]} rotation={[0, Math.PI - 0.45, 0]} animation="Idle" />
+      {/* Desk against the back wall, lamp on its left end */}
+      <Prop src="loft/study_desk.glb" position={[1.65, y, -D + 0.18 + 0.35]} />
+      <Prop src="loft/desk_lamp.glb" position={[0.95, desk, -3.6]} rotation={[0, 0.5, 0]} />
+      <Prop src="japanese/books.glb" fit={0.3} position={[0.88, desk, -3.28]} />
+      <Prop src="japanese/open-book.glb" fit={0.36} position={[1.3, desk, -3.3]} rotation={[0, 0.15, 0]} />
+      <Prop src="japanese/cup-tea.glb" fit={0.14} position={[2.48, desk, -3.25]} />
+
+      {/* Chabudai on the tatami, a cushion either side, tea on the table */}
+      <Prop src="loft/chabudai.glb" position={[0.4, y, 0.4]} />
+      <Prop src="loft/zabuton.glb" position={[0.4, y, -0.55]} rotation={[0, 0.12, 0]} />
+      <Prop src="loft/zabuton.glb" position={[0.4, y, 1.35]} rotation={[0, -0.08, 0]} />
+      <Prop src="loft/kettle_set.glb" position={[0.25, table, 0.3]} rotation={[0, 0.5, 0]} />
+      {/* The study cat, idling on the cushion, facing where the camera ends up (-1, 2.4) */}
+      <Prop src="japanese/cat.glb" fit={0.55} position={[0.4, y + 0.09, -0.55]} rotation={[0, -0.5, 0]} animation="Idle" />
+
+      {/* Right wall: bookshelf, the record corner, the fridge */}
+      <Prop src="loft/bookshelf.glb" position={[wallX - 0.16, y, 0.225]} rotation={faceRoom} />
+      <Prop src="loft/hifi_cabinet.glb" position={[wallX - 0.2, y, 1.5]} rotation={faceRoom} />
+      <Prop src="loft/mini_fridge.glb" position={[wallX - 0.25, y, 2.3]} rotation={faceRoom} />
+
+      {/* Paper lantern from the ceiling over the table */}
+      <Prop src="loft/lantern.glb" position={[0.3, ROOF_Y, 0.4]} />
 
       {/* Shoji panel on the left wall, a sliding closet door on the right */}
       <Prop src="japanese/shoji-interior.glb" fit={2.5} axis="y" anchor="back" position={[-W + 0.18, y + 1.25, -2.75]} rotation={[0, Math.PI / 2, 0]} />
       <Prop src="japanese/japanese-door.glb" fit={2.4} axis="y" anchor="back" position={[W - 0.18, y + 1.2, -2.45]} rotation={[0, -Math.PI / 2, 0]} />
 
       {/* Plants: a pothos trailing off the bookshelf, a pot by the window */}
-      <Prop src="japanese/pothos-large.glb" fit={1.1} axis="y" anchor="pivot" position={[W - 0.34, y + 1.9, 2.05]} />
+      <Prop src="japanese/pothos-large.glb" fit={1.1} axis="y" anchor="pivot" position={[wallX - 0.16, y + 1.86, 0.65]} />
       <Prop src="japanese/potted-plant.glb" fit={1.0} axis="y" position={[2.95, y, 3.4]} />
     </group>
   );
