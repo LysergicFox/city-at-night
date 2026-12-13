@@ -13,6 +13,9 @@
 type Sub = (on: boolean) => void;
 
 const KEY = 'city-sound';
+/** The volume slider's setting, 0–1, kept across visits. */
+const VOLUME_KEY = 'city-volume';
+const DEFAULT_VOLUME = 0.8;
 
 export interface Noise {
   white: AudioBuffer;
@@ -32,6 +35,31 @@ class SoundEngine {
   private ready: ((ctx: AudioContext) => void)[] = [];
   private suspendTimer = 0;
   private armed = false;
+  private vol = readVolume();
+
+  /** The volume slider's position, 0–1. */
+  get volume() {
+    return this.vol;
+  }
+
+  /** Sets the volume (0–1); heard straight away if sound is on. */
+  setVolume(v: number) {
+    this.vol = Math.min(1, Math.max(0, v));
+    try {
+      localStorage.setItem(VOLUME_KEY, String(this.vol));
+    } catch {}
+    if (this.on && this.ctx) this.master.gain.setTargetAtTime(this.gainFor(), this.ctx.currentTime, 0.05);
+  }
+
+  /**
+   * Squared, so the slider feels even to the ear (loudness isn't linear in gain).
+   * The default, 0.8, is the level the mix was balanced at; the top of the
+   * slider gives about 4 dB more, which the compressor keeps from clipping.
+   */
+  private gainFor() {
+    const v = this.vol / DEFAULT_VOLUME;
+    return v * v;
+  }
 
   /** The visitor wants sound (it may still be waiting for a gesture to start). */
   get enabled() {
@@ -60,7 +88,7 @@ class SoundEngine {
       clearTimeout(this.suspendTimer);
       void ctx.resume();
       this.master.gain.cancelScheduledValues(ctx.currentTime);
-      this.master.gain.setTargetAtTime(1, ctx.currentTime, 0.25);
+      this.master.gain.setTargetAtTime(this.gainFor(), ctx.currentTime, 0.25);
     } else if (this.ctx) {
       const ctx = this.ctx;
       this.master.gain.cancelScheduledValues(ctx.currentTime);
@@ -187,6 +215,14 @@ class SoundEngine {
 
     this.ready.splice(0).forEach((cb) => cb(ctx));
   }
+}
+
+function readVolume() {
+  try {
+    const v = parseFloat(localStorage.getItem(VOLUME_KEY) ?? '');
+    if (v >= 0 && v <= 1) return v;
+  } catch {}
+  return DEFAULT_VOLUME;
 }
 
 /** Seconds (time constant) for positions to glide to where they're set. */
