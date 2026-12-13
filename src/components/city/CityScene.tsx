@@ -17,7 +17,9 @@ import { focusFor, type Block, type CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { QualityTier } from '../../lib/quality';
 import { hash, windowTexture } from './textures';
-import { DenseCity } from './density';
+import { DenseCity, grimeShader } from './density';
+import { BuildingKit } from './buildingKit';
+import { Prop } from './Prop';
 import { Street } from './street';
 import { Sky, type SkyTime } from './sky';
 import { Label } from './Label';
@@ -127,6 +129,7 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
         <Ground high={high} layout={layout} wet={fx} />
         {fx && <Rain target={lookTarget} inside={inside} high={high} />}
         <DenseCity layout={layout} count={high ? 220 : 110} high={high} />
+        <BuildingKit layout={layout} count={high ? 220 : 110} high={high} />
         <Street layout={layout} count={high ? 220 : 110} high={high} detail={detail} wet={fx} />
         {layout.blocks.map((b) => {
           if (b.id === 'interest-japanese') {
@@ -411,16 +414,14 @@ function HeroBlock({ block: b, showLabel, labelLayer }: HeroProps) {
   const trim = lit ? b.neon : '#2a2438';
 
   if (b.kind === 'payphone') {
+    // The phone booth (tools/blender/props/kit/phone_booth.py), door toward
+    // the camera walking main street; its glass is added here, clear.
     return (
       <group position={[b.x, 0, b.z]}>
-        <mesh position-y={b.h / 2}>
-          <boxGeometry args={[b.w, b.h, b.d]} />
-          <meshStandardMaterial color="#120e20" />
-        </mesh>
-        <mesh position-y={b.h + 0.1}>
-          <boxGeometry args={[b.w * 1.1, 0.12, b.d * 1.1]} />
-          <meshBasicMaterial color={b.neon} toneMapped={false} />
-        </mesh>
+        <group rotation-y={-Math.PI / 2}>
+          <Prop src="kit/phone_booth.glb" />
+          <BoothGlass />
+        </group>
         <Label block={b} y={b.h + 1} visible={showLabel} portal={labelLayer} />
       </group>
     );
@@ -431,7 +432,9 @@ function HeroBlock({ block: b, showLabel, labelLayer }: HeroProps) {
       <mesh position-y={b.h / 2}>
         <boxGeometry args={[b.w, b.h, b.d]} />
         <meshStandardMaterial
-          color="#0e0b18"
+          onBeforeCompile={grimeShader}
+          customProgramCacheKey={grimeKey}
+          color="#16121f"
           emissive={lit ? '#ffffff' : '#000000'}
           emissiveMap={windows}
           emissiveIntensity={lit ? 1.2 : 0}
@@ -458,6 +461,40 @@ function HeroBlock({ block: b, showLabel, labelLayer }: HeroProps) {
       <Label block={b} y={b.h + 1.4} visible={showLabel} portal={labelLayer} />
       {lit && <SignSpill color={trim} width={b.w} depth={b.d} />}
     </group>
+  );
+}
+
+const grimeKey = () => 'hero-grime';
+
+/** Clear glass for the phone booth's four walls (baked glass would be opaque). */
+function BoothGlass() {
+  const mat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#b8d4e8',
+        roughness: 0.05,
+        metalness: 0.2,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
+  const panes: { p: [number, number, number]; ry: number }[] = [
+    { p: [0, 1.2, 0.5], ry: 0 },
+    { p: [0, 1.2, -0.5], ry: 0 },
+    { p: [0.5, 1.2, 0], ry: Math.PI / 2 },
+    { p: [-0.5, 1.2, 0], ry: Math.PI / 2 },
+  ];
+  return (
+    <>
+      {panes.map((g, i) => (
+        <mesh key={i} position={g.p} rotation-y={g.ry} material={mat}>
+          <planeGeometry args={[0.94, 2.2]} />
+        </mesh>
+      ))}
+    </>
   );
 }
 

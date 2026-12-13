@@ -6,7 +6,8 @@ import { JA_SANS, mulberry32, windowTexture } from './textures';
 
 /**
  * City density: the filler buildings between the hero blocks, a distant
- * skyline, rooftop clutter, neon signs and billboards (street props: street.tsx).
+ * skyline, neon signs and billboards (street props: street.tsx; facade and
+ * roof detail: buildingKit.tsx).
  * Everything here is instanced: a dozen draw calls for the whole city.
  */
 
@@ -77,6 +78,7 @@ export function cityFillers(layout: CityLayout, count: number) {
  */
 function patchWindowUvs(material: THREE.MeshStandardMaterial) {
   material.onBeforeCompile = (shader) => {
+    grimeShader(shader);
     shader.vertexShader = shader.vertexShader.replace(
       '#include <uv_vertex>',
       `#include <uv_vertex>
@@ -88,10 +90,50 @@ function patchWindowUvs(material: THREE.MeshStandardMaterial) {
       #endif`,
     );
   };
-  material.customProgramCacheKey = () => 'instanced-windows';
+  material.customProgramCacheKey = () => 'instanced-windows-grime';
 }
 
-function windowMaterial(seed: number, emissive: string, intensity: number, color = '#0a0812') {
+/**
+ * Wall grime for the building boxes, in world space so it lines up across
+ * instances: concrete panel joints, a seam at every 3 m storey line, dark
+ * rain streaks under each floor line, panel-to-panel tint variation and
+ * dirt at street level. Roofs are left alone.
+ */
+export function grimeShader(shader: { vertexShader: string; fragmentShader: string }) {
+  shader.vertexShader = 'varying vec3 vGrimeWorld;\nvarying vec3 vGrimeNormal;\n' + shader.vertexShader.replace(
+    '#include <project_vertex>',
+    `#include <project_vertex>
+    vec4 grimeP = vec4( transformed, 1.0 );
+    #ifdef USE_INSTANCING
+      grimeP = instanceMatrix * grimeP;
+    #endif
+    vGrimeWorld = ( modelMatrix * grimeP ).xyz;
+    vGrimeNormal = normalize( mat3( modelMatrix ) * objectNormal );`,
+  );
+  shader.fragmentShader = 'varying vec3 vGrimeWorld;\nvarying vec3 vGrimeNormal;\n' + shader.fragmentShader.replace(
+    '#include <color_fragment>',
+    `#include <color_fragment>
+    {
+      vec3 gn = abs( vGrimeNormal );
+      if ( gn.y < 0.5 ) {
+        vec3 gw = vGrimeWorld;
+        float u = gn.x > 0.5 ? gw.z : gw.x;
+        float fy = fract( gw.y / 3.0 );
+        float seam = 1.0 - smoothstep( 0.0, 0.04, min( fy, 1.0 - fy ) );
+        float fu = fract( u / 1.5 );
+        float joint = 1.0 - smoothstep( 0.0, 0.02, min( fu, 1.0 - fu ) );
+        vec2 cell = floor( vec2( u / 1.5, gw.y / 3.0 ) );
+        float panel = fract( sin( dot( cell, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+        float col = fract( sin( floor( u * 3.1 ) * 91.7 + cell.y * 13.1 ) * 43758.5453 );
+        float streak = smoothstep( 0.55, 1.0, col ) * ( 1.0 - fy ) * ( 1.0 - fy );
+        float ground = 1.0 - smoothstep( 0.0, 1.4, gw.y );
+        diffuseColor.rgb *= ( 0.85 + 0.5 * panel ) * ( 1.0 - 0.5 * seam - 0.4 * joint - 0.45 * streak - 0.35 * ground );
+      }
+    }`,
+  );
+}
+
+function windowMaterial(seed: number, emissive: string, intensity: number, color = '#14111c') {
   const m = new THREE.MeshStandardMaterial({
     color,
     emissive,
@@ -163,77 +205,6 @@ function FillerBuildings({ fillers, removed }: { fillers: Filler[]; removed: Set
       {groups.map((boxes, i) => (
         <Boxes key={i} boxes={boxes} material={materials[i]} />
       ))}
-    </>
-  );
-}
-
-/** Roof clutter: AC units, water tanks and antennas with blinking beacons. */
-function Rooftops({ fillers, removed }: { fillers: Filler[]; removed: Set<Filler> }) {
-  const { units, tanks, masts, beacons } = useMemo(() => {
-    const rand = mulberry32(99);
-    const unitsAll: Parameters<typeof useBoxes>[1] = [];
-    const tanksAll: Parameters<typeof useBoxes>[1] = [];
-    const mastsAll: Parameters<typeof useBoxes>[1] = [];
-    const beacons: [Parameters<typeof useBoxes>[1], Parameters<typeof useBoxes>[1]] = [[], []];
-    for (const f of fillers) {
-      // Cleared buildings still draw their numbers, into a throwaway list.
-      const gone = removed.has(f);
-      const units = gone ? [] as typeof unitsAll : unitsAll;
-      const tanks = gone ? [] as typeof tanksAll : tanksAll;
-      const masts = gone ? [] as typeof mastsAll : mastsAll;
-      const n = Math.floor(rand() * 4);
-      for (let i = 0; i < n; i++) {
-        const s = 0.3 + rand() * 0.4;
-        units.push({
-          x: f.x + (rand() - 0.5) * (f.w - s),
-          y: f.h + s * 0.35,
-          z: f.z + (rand() - 0.5) * (f.d - s),
-          sx: s,
-          sy: s * 0.7,
-          sz: s * 0.8,
-          ry: Math.floor(rand() * 4) * (Math.PI / 2),
-        });
-      }
-      if (rand() < 0.25) {
-        tanks.push({ x: f.x + (rand() - 0.5) * f.w * 0.4, y: f.h + 0.6, z: f.z + (rand() - 0.5) * f.d * 0.4, sx: 0.8, sy: 1.2, sz: 0.8 });
-      }
-      if (f.h > 8 && rand() < 0.45) {
-        const mh = 1.5 + rand() * 3;
-        const x = f.x + (rand() - 0.5) * f.w * 0.5;
-        const z = f.z + (rand() - 0.5) * f.d * 0.5;
-        masts.push({ x, y: f.h + mh / 2, z, sx: 0.06, sy: mh, sz: 0.06 });
-        if (!gone) beacons[masts.length % 2].push({ x, y: f.h + mh + 0.08, z, sx: 0.16, sy: 0.16, sz: 0.16 });
-      }
-    }
-    return { units: unitsAll, tanks: tanksAll, masts: mastsAll, beacons };
-  }, [fillers, removed]);
-
-  const metal = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1d1a2a', roughness: 0.6, metalness: 0.4 }), []);
-  const tankMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a2233', roughness: 0.8 }), []);
-  const blink = useMemo(
-    () => [0, 1].map(() => new THREE.MeshBasicMaterial({ color: '#ff2a3a', toneMapped: false })),
-    [],
-  );
-  useFrame(({ clock }) => {
-    // Two groups blinking out of step, like real aircraft-warning lights.
-    const t = clock.elapsedTime;
-    blink.forEach((m, i) => {
-      const on = Math.sin(t * 2.2 + i * Math.PI) > 0.2;
-      m.color.setRGB(on ? 3 : 0.15, on ? 0.25 : 0.01, on ? 0.35 : 0.02);
-    });
-  });
-
-  const tankRef = useRef<THREE.InstancedMesh>(null);
-  useBoxes(tankRef, tanks);
-  return (
-    <>
-      <Boxes boxes={units} material={metal} />
-      <Boxes boxes={masts} material={metal} />
-      <instancedMesh ref={tankRef} args={[undefined, undefined, Math.max(1, tanks.length)]} material={tankMat}>
-        <cylinderGeometry args={[0.5, 0.5, 1, 12]} />
-      </instancedMesh>
-      <Boxes boxes={beacons[0]} material={blink[0]} />
-      <Boxes boxes={beacons[1]} material={blink[1]} />
     </>
   );
 }
@@ -378,9 +349,22 @@ function vCell(i: number): [number, number, number, number] {
   return [i / 8, 0, 1 / 8, 0.5];
 }
 
-function placeSigns(fillers: Filler[], removed: Set<Filler>): { signs: Sign[]; boards: Sign[] } {
+/** A blade sign's frame (blade_sign_frame): origin, and its scale in y and z. */
+export interface BladeFrame {
+  x: number;
+  y: number;
+  z: number;
+  ry: number;
+  sy: number;
+  sz: number;
+}
+/** A billboard on a rooftop frame (billboard_frame), uniformly scaled by s. */
+export type Board = Sign & { filler: Filler; fx: number; fy: number; fz: number; fry: number; s: number };
+
+export function placeSigns(fillers: Filler[], removed: Set<Filler>): { signs: Sign[]; boards: Board[]; blades: BladeFrame[] } {
   const rand = mulberry32(31337);
   const kept: Sign[] = [];
+  const blades: BladeFrame[] = [];
   let signs = kept;
   const pick = <T,>(a: T[]) => a[Math.floor(rand() * a.length)];
   for (const f of fillers) {
@@ -400,11 +384,14 @@ function placeSigns(fillers: Filler[], removed: Set<Filler>): { signs: Sign[]; b
       if (rand() < 0.5) {
         // Projecting blade sign at the front corner, seen down the street:
         // two single-sided faces back to back so neither reads mirrored.
+        // The faces sit on a steel frame (blade_sign_frame, 0.6 deep x 2.2 tall).
         const x = f.x + (rand() < 0.5 ? -1 : 1) * (f.w / 2 - 0.25);
         const cell = vCell(Math.floor(rand() * V_SIGNS.length));
-        const z = f.z + f.d / 2 + w / 2 + 0.05;
-        signs.push({ x: x + 0.01, y, z, ry: Math.PI / 2, w, h, cell, tint, flicker });
-        signs.push({ x: x - 0.01, y, z, ry: -Math.PI / 2, w, h, cell, tint, flicker });
+        const face = f.z + f.d / 2;
+        const z = face + 0.55 * (w / 0.6);
+        signs.push({ x: x + 0.066, y, z, ry: Math.PI / 2, w: w * 0.88, h: h * 0.94, cell, tint, flicker });
+        signs.push({ x: x - 0.066, y, z, ry: -Math.PI / 2, w: w * 0.88, h: h * 0.94, cell, tint, flicker });
+        if (!removed.has(f)) blades.push({ x, y: y - h / 2, z: face, ry: 0, sy: h / 2.2, sz: w / 0.6 });
       } else if (faceX) {
         signs.push({ x: f.x + f.w / 2 + 0.04, y, z: f.z + (rand() - 0.5) * (f.d - w), ry: Math.PI / 2, w, h, cell: vCell(Math.floor(rand() * V_SIGNS.length)), tint, flicker });
       } else {
@@ -421,22 +408,28 @@ function placeSigns(fillers: Filler[], removed: Set<Filler>): { signs: Sign[]; b
     }
   }
 
-  // Billboards: big screens high on a few of the tallest buildings.
+  // Billboards: big screens on rooftop frames (billboard_frame: a 3.92 x 2.17
+  // screen centred 2.725 up and 0.09 in front of its origin) on the tallest buildings.
   signs = kept;
   const tall = [...fillers].filter((f) => f.h > 10 && !removed.has(f)).sort((a, b) => b.h - a.h).slice(0, 6);
-  const boards: Sign[] = tall.map((f, i) => {
+  const boards: Board[] = tall.map((f, i) => {
     const faceX = i % 2 === 1;
     const span = faceX ? f.d : f.w;
     const w = Math.max(2.4, span * 0.9);
-    const h = w * 0.56;
-    const y = f.h - h / 2 - 0.4;
+    const s = w / 3.92;
+    const h = 2.17 * s;
+    const y = f.h + 2.725 * s;
     const cell = hCell(Math.floor(rand() * H_SIGNS.length));
     const tint = new THREE.Color(SIGN_COLORS[i % SIGN_COLORS.length]);
-    return faceX
-      ? { x: f.x + f.w / 2 + 0.05, y, z: f.z, ry: Math.PI / 2, w, h, cell, tint, flicker: [0, i] }
-      : { x: f.x, y, z: f.z + f.d / 2 + 0.05, ry: 0, w, h, cell, tint, flicker: [0, i] };
+    const flicker: [number, number] = [0, i];
+    if (faceX) {
+      const fx = f.x + f.w / 2 - 0.1 * s;
+      return { x: fx + 0.09 * s, y, z: f.z, ry: Math.PI / 2, w, h, cell, tint, flicker, filler: f, fx, fy: f.h, fz: f.z, fry: Math.PI / 2, s };
+    }
+    const fz = f.z + f.d / 2 - 0.1 * s;
+    return { x: f.x, y, z: fz + 0.09 * s, ry: 0, w, h, cell, tint, flicker, filler: f, fx: f.x, fy: f.h, fz, fry: 0, s };
   });
-  return { signs, boards };
+  return { signs, boards, blades };
 }
 
 /** Writes sign instances into an InstancedMesh with the sign attributes. */
@@ -565,7 +558,6 @@ export function DenseCity({ layout, count, high }: { layout: CityLayout; count: 
   return (
     <group>
       <FillerBuildings fillers={fillers} removed={removed} />
-      <Rooftops fillers={fillers} removed={removed} />
       <Signs fillers={fillers} removed={removed} />
       <Skyline count={high ? 160 : 80} />
     </group>

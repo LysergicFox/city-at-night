@@ -1,13 +1,13 @@
 ---
 /**
- * Dev-only prop style sheets: /dev/izakaya, /dev/loft, /dev/street. Not built for production
+ * Dev-only prop style sheets: /dev/izakaya, /dev/loft, /dev/street, /dev/kit. Not built for production
  * (getStaticPaths returns nothing outside `astro dev`).
  */
 import PropSheet, { type SheetItem } from '../../components/dev/PropSheet';
 
 export function getStaticPaths() {
   if (!import.meta.env.DEV) return [];
-  return [{ params: { sheet: 'izakaya' } }, { params: { sheet: 'loft' } }, { params: { sheet: 'street' } }];
+  return [{ params: { sheet: 'izakaya' } }, { params: { sheet: 'loft' } }, { params: { sheet: 'street' } }, { params: { sheet: 'kit' } }];
 }
 
 const sheets: Record<string, { title: string; items: SheetItem[] }> = {
@@ -56,6 +56,26 @@ const sheets: Record<string, { title: string; items: SheetItem[] }> = {
       { file: 'street/scooter.glb', label: 'Delivery scooter', note: 'Glowing 夜便 box, LED headlight' },
       { file: 'street/pedestrian_umbrella.glb', label: 'Pedestrian, umbrella', note: 'Mid-stride, clear umbrella with a neon rim' },
       { file: 'street/pedestrian_phone.glb', label: 'Pedestrian, phone', note: 'Head bowed to a glowing phone, lit backpack' },
+    ],
+  },
+  kit: {
+    title: 'Building kit: style sheet',
+    items: [
+      { file: 'kit/storefront_shop.glb', label: 'Storefront: mart', note: 'Lit konbini bay, 夜町マート, sliding door' },
+      { file: 'kit/storefront_shutter.glb', label: 'Storefront: shutter', note: 'Half-up shutter, warm glow, coin laundry fascia' },
+      { file: 'kit/entrance.glb', label: 'Apartment entrance', note: 'Canopy downlight, lit number plate, intercom' },
+      { file: 'kit/balcony.glb', label: 'Balcony', note: 'Frosted rail, AC unit, towels, under-slab strip' },
+      { file: 'kit/ac_unit.glb', label: 'Wall AC unit', note: 'Bracket, taped pipes, drip stain' },
+      { file: 'kit/fire_escape.glb', label: 'Fire escape', note: 'One storey; stacks up a facade' },
+      { file: 'kit/ledge.glb', label: 'Floor ledge', note: 'Tiles along a facade, pink LED under the lip' },
+      { file: 'kit/parapet.glb', label: 'Parapet', note: 'Tiles round a roof, cyan edge, safety rail' },
+      { file: 'kit/roof_stairhouse.glb', label: 'Stair house', note: 'Exit sign, caged lamp, dish' },
+      { file: 'kit/water_tank.glb', label: 'Water tank', note: 'Panel tank on a stand, ladder, warning light' },
+      { file: 'kit/roof_hvac.glb', label: 'Rooftop condenser', note: 'Twin fans, louvres, duct' },
+      { file: 'kit/antenna_mast.glb', label: 'Antenna mast', note: 'Lattice, cell panels, dishes, beacon' },
+      { file: 'kit/billboard_frame.glb', label: 'Billboard frame', note: 'Screen left dark for the animated ads; spotlights' },
+      { file: 'kit/blade_sign_frame.glb', label: 'Blade sign frame', note: 'Holds the vertical glowing signs' },
+      { file: 'kit/phone_booth.glb', label: 'Phone booth', note: 'Replaces the payphone box at the end of main street' },
     ],
   },
 };
