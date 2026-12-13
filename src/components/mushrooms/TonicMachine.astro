@@ -1,0 +1,138 @@
+---
+/**
+ * The tonic brewer (HTML version). CSS-only like the izakaya ticket machine:
+ * each goal is a radio; the checked one lights its button and shows its card
+ * of matching mushrooms with their evidence. The 3D machine presses these
+ * same radios (id tonic-<goal>).
+ */
+import { GOALS, goalSpecies, topBenefit, type Species } from '../../data/mushrooms/pick';
+import Badge from './Badge.astro';
+
+interface Props {
+  species: Species[];
+}
+const { species } = Astro.props;
+const css = GOALS.map(
+  (g) => `#tonic-${g.id}:checked~.cards [data-goal="${g.id}"]{display:block}#tonic-${g.id}:checked~.btns label[for="tonic-${g.id}"]{background:${g.colour};color:#0b0812}`,
+).join('');
+---
+
+<section class="tonic" aria-labelledby="tonic-title">
+  <h3 id="tonic-title"><span lang="ja">今日の一杯</span> <small>tonic brewer</small></h3>
+  {GOALS.map((g) => <input type="radio" name="tonic" id={`tonic-${g.id}`} class="tonic-radio" />)}
+  <div class="btns" role="group" aria-label="Goals">
+    {
+      GOALS.map((g) => (
+        <label for={`tonic-${g.id}`} style={`--g:${g.colour}`}>
+          <span lang="ja">{g.ja}</span>
+          {g.en}
+        </label>
+      ))
+    }
+  </div>
+  <p class="hint">Pick a goal; the brewer prints what the research says.</p>
+  <div class="cards" aria-live="polite">
+    {
+      GOALS.map((g) => (
+        <div class="card" data-goal={g.id}>
+          <p class="head" style={`color:${g.colour}`}>
+            {g.ja} · {g.en}
+          </p>
+          <ul>
+            {goalSpecies(species, g.id).map((s) => {
+              const b = topBenefit(s);
+              return (
+                <li>
+                  <a href={`#jar-${s.id}`}>{s.name}</a>
+                  {b && (
+                    <>
+                      {' '}
+                      <Badge e={b.evidence} />
+                      <span class="claim">{b.claim}</span>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p class="nma">Not medical advice.</p>
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<style set:html={css}></style>
+<style>
+  .tonic {
+    margin: 1.5rem 0;
+    padding: 1rem;
+    border-radius: 10px;
+    background: linear-gradient(#2a3040, #171b24);
+    border: 1px solid #a46bff55;
+    box-shadow: 0 0 16px #a46bff33;
+  }
+  h3 {
+    margin: 0 0 0.75rem;
+    color: #b48cff;
+  }
+  h3 small,
+  .hint {
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .tonic-radio {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .btns label {
+    cursor: pointer;
+    display: grid;
+    justify-items: center;
+    min-width: 4.5rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: 99px;
+    border: 2px solid var(--g);
+    color: var(--g);
+    font-size: 0.8rem;
+  }
+  .btns label span {
+    font-size: 1rem;
+  }
+  .card {
+    display: none;
+    margin-top: 0.75rem;
+    padding: 0.8rem;
+    border-radius: 8px;
+    background: #fffdf6;
+    color: #2a1d14;
+  }
+  .card .head {
+    margin: 0 0 0.4rem;
+    font-weight: 700;
+    filter: brightness(0.6);
+  }
+  .card ul {
+    margin: 0;
+    padding-left: 1rem;
+    display: grid;
+    gap: 0.4rem;
+    font-size: 0.88rem;
+  }
+  .card a {
+    color: #1f4a8b;
+    font-weight: 600;
+  }
+  .nma {
+    margin: 0.5rem 0 0;
+    font-size: 0.75rem;
+    color: #8a6a4a;
+  }
+</style>

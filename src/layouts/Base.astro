@@ -10,6 +10,7 @@ import CityMap from '../components/CityMap.astro';
 import CityStage from '../components/city/CityStage';
 import { loadCity } from '../lib/city';
 import { loadJapanese } from '../lib/japanese';
+import { loadMushroomsForScene } from '../lib/mushrooms';
 import { routeOf } from '../lib/url';
 import { site } from '../data/site';
 import '../styles/global.css';
@@ -23,6 +24,7 @@ interface Props {
 const { title, description = `${site.name}: ${site.role}`, showMap = true } = Astro.props;
 const layout = await loadCity();
 const japanese = await loadJapanese();
+const mushrooms = await loadMushroomsForScene();
 const current = routeOf(Astro.url.pathname);
 const fullTitle = title ? `${title} · ${site.name}` : site.name;
 ---
@@ -80,7 +82,7 @@ const fullTitle = title ? `${title} · ${site.name}` : site.name;
   </head>
   <body>
     <div class="stage" transition:persist="city-stage">
-      <CityStage client:only="react" layout={layout} japanese={japanese} />
+      <CityStage client:only="react" layout={layout} japanese={japanese} mushrooms={mushrooms} />
     </div>
 
     <Hud />

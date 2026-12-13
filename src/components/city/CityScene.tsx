@@ -15,6 +15,7 @@ import { BlendFunction, ToneMappingMode, type DepthOfFieldEffect } from 'postpro
 import * as THREE from 'three';
 import { focusFor, type Block, type CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
+import type { MushroomData } from '../../data/mushrooms/pick';
 import type { QualityTier } from '../../lib/quality';
 import { hash, windowTexture } from './textures';
 import { DenseCity, grimeShader } from './density';
@@ -24,8 +25,9 @@ import { Street } from './street';
 import { Sky, type SkyTime } from './sky';
 import { Label } from './Label';
 import { JapaneseBuilding } from './JapaneseBuilding';
+import { KINOKO_STAIRWELL, KinokoBuilding } from './KinokoBuilding';
 import { NightMarket } from './NightMarket';
-import { JAPANESE_PATH, JAPANESE_SECTIONS, samplePath, sectionProgress } from './paths';
+import { JAPANESE_PATH, JAPANESE_SECTIONS, KINOKO_PATH, KINOKO_SECTIONS, samplePath, sectionProgress } from './paths';
 import { FxContext, Grade, LightPool, NeonEnvironment, patchHeightFog } from './fx';
 import { makePuddlesReflect, PUDDLE_TILE, puddleTextures, Rain } from './weather';
 import { SoundScape } from './SoundScape';
@@ -41,6 +43,7 @@ import { Popups } from './toys';
 interface Props {
   layout: CityLayout;
   japanese: JapaneseBuildingData;
+  mushrooms: MushroomData;
   route: string;
   tier: Exclude<QualityTier, 'low'>;
   /** Cinematic pass (default on; ?fx=0 turns it off, src/lib/fx.ts). */
@@ -58,9 +61,10 @@ const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 /** Interiors with a scroll path, by route. */
 const INTERIORS: Record<string, { blockId: string; path: typeof JAPANESE_PATH; sections: typeof JAPANESE_SECTIONS }> = {
   'interests/japanese': { blockId: 'interest-japanese', path: JAPANESE_PATH, sections: JAPANESE_SECTIONS },
+  'interests/mushrooms': { blockId: 'interest-mushrooms', path: KINOKO_PATH, sections: KINOKO_SECTIONS },
 };
 
-export default function CityScene({ layout, japanese, route, tier, fx }: Props) {
+export default function CityScene({ layout, japanese, mushrooms, route, tier, fx }: Props) {
   const high = tier === 'high';
   // Must run before any material compiles (it patches shared shader chunks).
   useMemo(() => fx && patchHeightFog(), [fx]);
@@ -144,6 +148,19 @@ export default function CityScene({ layout, japanese, route, tier, fx }: Props) 
                 labelLayer={labelLayer}
                 near={route.startsWith('interests/japanese') || route.startsWith('districts/market')}
                 inside={path === 'interests/japanese'}
+              />
+            );
+          }
+          if (b.id === 'interest-mushrooms') {
+            return (
+              <KinokoBuilding
+                key={b.id}
+                block={b}
+                data={mushrooms}
+                showLabel={overview}
+                labelLayer={labelLayer}
+                near={route.startsWith('interests/mushrooms') || route.startsWith('districts/market')}
+                inside={path === 'interests/mushrooms'}
               />
             );
           }
@@ -338,12 +355,32 @@ function Ground({ high, layout, wet }: { high: boolean; layout: CityLayout; wet:
   for (let x = x0; x < x1; x += 3) dashes.push(x);
   // UVs in puddle tiles: the reflector samples its roughness map with the raw
   // UVs (ignoring texture.repeat), so the tiling goes into the geometry.
+  // Holes where stairs go below ground (Kinoko-dō's stairwell to its farm),
+  // so the street doesn't cover them. The shape lies in x/y before the plane
+  // is laid flat: world z = -y.
   const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE);
+    const half = GROUND_SIZE / 2;
+    const shape = new THREE.Shape([
+      new THREE.Vector2(-half, -half),
+      new THREE.Vector2(half, -half),
+      new THREE.Vector2(half, half),
+      new THREE.Vector2(-half, half),
+    ]);
+    const kinoko = layout.blocks.find((b) => b.id === 'interest-mushrooms');
+    if (kinoko) {
+      const [x0, x1] = KINOKO_STAIRWELL.x.map((x) => x + kinoko.x);
+      const [z0, z1] = KINOKO_STAIRWELL.z.map((z) => z + kinoko.z);
+      shape.holes.push(
+        new THREE.Path([new THREE.Vector2(x0, -z1), new THREE.Vector2(x0, -z0), new THREE.Vector2(x1, -z0), new THREE.Vector2(x1, -z1)]),
+      );
+    }
+    const g = new THREE.ShapeGeometry(shape);
+    // UVs in puddle tiles, as a plain plane's would be.
+    const pos = g.attributes.position as THREE.BufferAttribute;
     const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (GROUND_SIZE / PUDDLE_TILE), uv.getY(i) * (GROUND_SIZE / PUDDLE_TILE));
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + half) / PUDDLE_TILE, (pos.getY(i) + half) / PUDDLE_TILE);
     return g;
-  }, []);
+  }, [layout]);
   const puddles = useMemo(() => (wet ? puddleTextures() : null), [wet]);
   const reflector = useRef<THREE.Material>(null);
   // Before the first compile: puddles add their reflection as light.

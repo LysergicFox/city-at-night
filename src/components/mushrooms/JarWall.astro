@@ -1,0 +1,78 @@
+---
+/**
+ * The jar wall (HTML version): one <details> card per species. The 3D jars
+ * open these same cards (id jar-<species>), so the panel and the shelf agree.
+ */
+import { jarSpecies, type Species } from '../../data/mushrooms/pick';
+import SpeciesCard from './SpeciesCard.astro';
+
+interface Props {
+  species: Species[];
+}
+const jars = jarSpecies(Astro.props.species);
+---
+
+<section class="jars" aria-labelledby="jars-title">
+  <h3 id="jars-title"><span lang="ja">百味茸箪笥</span> <small>the jar wall</small></h3>
+  <p class="hint">One jar per mushroom. Open one here, or click a jar on the shelves.</p>
+  {
+    jars.map((s) => (
+      <details class="jar-card" id={`jar-${s.id}`} style={`--c:${s.colour}`}>
+        <summary>
+          <span class="dot" />
+          <span class="nm">{s.name}</span>
+          {s.ja && <span class="ja" lang="ja">{s.ja}</span>}
+        </summary>
+        <SpeciesCard s={s} />
+      </details>
+    ))
+  }
+</section>
+
+<style>
+  .jars h3 {
+    color: #ffc070;
+    margin-bottom: 0.25rem;
+  }
+  .jars h3 small,
+  .hint {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-family: var(--font-body);
+  }
+  .jar-card {
+    margin: 0.4rem 0;
+    border: 1px solid #ffffff1c;
+    border-left: 3px solid var(--c);
+    border-radius: 6px;
+    background: #ffffff06;
+    scroll-margin-top: 30vh;
+  }
+  .jar-card[open] {
+    background: #ffffff0d;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--c) 35%, transparent);
+  }
+  summary {
+    cursor: pointer;
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.5rem 0.7rem;
+  }
+  .dot {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 8px var(--c);
+  }
+  .nm {
+    flex: 1;
+  }
+  .ja {
+    color: var(--muted);
+  }
+  .jar-card > :global(.species) {
+    padding: 0 0.8rem 0.8rem;
+  }
+</style>

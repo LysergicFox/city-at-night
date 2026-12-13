@@ -25,6 +25,12 @@ export const EGGS: Egg[] = [
   { id: 'lantern', name: 'Paper lantern', where: 'Study loft' },
   { id: 'record', name: 'Drop the needle', where: 'Study loft' },
   { id: 'fridge', name: 'Midnight snack', where: 'Study loft' },
+  { id: 'jars', name: 'Open every jar', where: 'Kinoko-dō' },
+  { id: 'tonic', name: 'Brew a tonic', where: 'Kinoko-dō' },
+  { id: 'puffball', name: 'Poke the puffball', where: 'Kinoko-dō' },
+  { id: 'portal', name: 'Not yet…', where: 'Kinoko-dō' },
+  { id: 'flush', name: 'First flush', where: 'Grow farm' },
+  { id: 'golden', name: 'The golden mushroom', where: 'Grow farm' },
   { id: 'vending', name: 'Thirsty?', where: 'Street' },
   { id: 'honk', name: 'Honk!', where: 'Street' },
 ];

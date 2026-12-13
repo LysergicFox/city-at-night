@@ -1,0 +1,155 @@
+---
+/**
+ * One species from the catalogue (src/data/mushrooms/species.json): names,
+ * compounds, each benefit with its evidence badge and source, grow notes,
+ * safety. Used by the jar wall and the farm racks.
+ */
+import { type Species } from '../../data/mushrooms/pick';
+import Badge from './Badge.astro';
+
+interface Props {
+  s: Species;
+  /** Show the grow notes (the farm) instead of the benefits first. */
+  grow?: boolean;
+}
+const { s, grow = false } = Astro.props;
+const kinds = { cultivated: 'Cultivated', wild: 'Foraged', both: 'Cultivated & wild', research: 'Research only' };
+---
+
+<div class="species" style={`--c:${s.colour}`}>
+  <p class="names">
+    {s.ja && <span class="ja" lang="ja">{s.ja}</span>}
+    <span class="latin"><i>{s.latin}</i></span>
+    <span class="kind">{kinds[s.kind]}</span>
+    {s.grown && <span class="kind mine">Grown it</span>}
+  </p>
+  {s.compounds.length > 0 && <p class="compounds"><strong>Key compounds:</strong> {s.compounds.join(', ')}</p>}
+  {
+    !grow && s.benefits.length > 0 && (
+      <ul class="benefits">
+        {s.benefits.map((b) => (
+          <li>
+            <Badge e={b.evidence} />
+            <span class="claim">{b.claim}</span>
+            {b.note && <span class="bnote"> {b.note}</span>}{' '}
+            <a href={b.source.url} rel="noopener" target="_blank">
+              {b.source.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  {
+    s.grow && (
+      <dl class="grow">
+        <dt>Substrate</dt>
+        <dd>{s.grow.substrate}</dd>
+        <dt>Temperature</dt>
+        <dd>{s.grow.temp}</dd>
+        <dt>Time</dt>
+        <dd>{s.grow.days}</dd>
+        {s.difficulty && (
+          <>
+            <dt>Difficulty</dt>
+            <dd aria-label={`${s.difficulty} of 5`}>{'●'.repeat(s.difficulty) + '○'.repeat(5 - s.difficulty)}</dd>
+          </>
+        )}
+        {s.grow.note && <dd class="gnote">{s.grow.note}</dd>}
+      </dl>
+    )
+  }
+  {
+    s.safety && (
+      <p class="safety">
+        ⚠ {s.safety}{' '}
+        {s.safetySource && (
+          <a href={s.safetySource.url} rel="noopener" target="_blank">
+            {s.safetySource.label}
+          </a>
+        )}
+      </p>
+    )
+  }
+  {s.note && <p class="mine-note">{s.note}</p>}
+  {s.draft && <p class="draft">Draft: not reviewed yet.</p>}
+</div>
+
+<style>
+  .species {
+    font-size: 0.92rem;
+  }
+  .names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.6rem;
+    align-items: baseline;
+    margin: 0 0 0.5rem;
+  }
+  .ja {
+    color: var(--c);
+    font-size: 1.05rem;
+  }
+  .latin {
+    color: var(--muted);
+  }
+  .kind {
+    font-size: 0.72rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 99px;
+    border: 1px solid #ffffff2a;
+    color: var(--muted);
+  }
+  .kind.mine {
+    border-color: #5af0c8;
+    color: #5af0c8;
+  }
+  .compounds {
+    margin: 0 0 0.5rem;
+  }
+  .benefits {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.45rem;
+  }
+  .bnote {
+    color: var(--muted);
+  }
+  .benefits a,
+  .safety a {
+    color: #9fd8ff;
+    font-size: 0.82rem;
+  }
+  .grow {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.15rem 0.8rem;
+    margin: 0 0 0.6rem;
+  }
+  .grow dt {
+    color: var(--muted);
+  }
+  .grow dd {
+    margin: 0;
+  }
+  .grow .gnote {
+    grid-column: 1 / -1;
+    color: #d8d2e8;
+  }
+  .safety {
+    margin: 0 0 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border-left: 3px solid #ff9a5a;
+    background: #ff9a5a14;
+  }
+  .draft {
+    margin: 0;
+    font-size: 0.75rem;
+    color: #ffb347;
+  }
+  .mine-note {
+    font-style: italic;
+  }
+</style>

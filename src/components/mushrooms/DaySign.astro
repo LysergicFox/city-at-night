@@ -1,0 +1,116 @@
+---
+/**
+ * Mushroom of the day (HTML version of the neon sign over the counter): a
+ * <details> flip card that works with JS off. The build-day pick is rendered;
+ * a script swaps in today's. The 3D sign uses the same speciesOfDay().
+ */
+import { EVIDENCE, jarSpecies, speciesOfDay, topBenefit, type Species } from '../../data/mushrooms/pick';
+
+interface Props {
+  species: Species[];
+}
+const jars = jarSpecies(Astro.props.species);
+const today = speciesOfDay(jars, new Date());
+const top = today && topBenefit(today);
+const compact = jars.map((s) => {
+  const b = topBenefit(s);
+  return { id: s.id, name: s.name, ja: s.ja ?? '', latin: s.latin, colour: s.colour, claim: b?.claim ?? 'A forager\'s find: see its card for how to identify it.', ev: b ? EVIDENCE[b.evidence].label : '' };
+});
+---
+
+{
+  today && (
+    <details class="day-sign" data-species={JSON.stringify(compact)}>
+      <summary>
+        <span class="label" lang="ja">今日のきのこ <small>mushroom of the day</small></span>
+        <span class="ja" lang="ja" data-field="ja">{today.ja}</span>
+        <span class="name" data-field="name">{today.name}</span>
+        <span class="hint">Tap to flip</span>
+      </summary>
+      <div class="back">
+        <p class="latin" data-field="latin">{today.latin}</p>
+        <p class="claim" data-field="claim">{top?.claim ?? 'A forager\'s find: see its card for how to identify it.'}</p>
+        <p class="ev" data-field="ev">{top ? EVIDENCE[top.evidence].label : ''}</p>
+        <a class="more" data-field="more" href={`#jar-${today.id}`}>Open its jar</a>
+      </div>
+    </details>
+  )
+}
+
+<script>
+  import { speciesOfDay, type Species } from '../../data/mushrooms/pick';
+
+  function refresh() {
+    document.querySelectorAll<HTMLDetailsElement>('.day-sign[data-species]').forEach((el) => {
+      const list = JSON.parse(el.dataset.species!) as (Pick<Species, 'id' | 'name' | 'latin' | 'colour'> & { ja: string; claim: string; ev: string })[];
+      const today = speciesOfDay(list as unknown as Species[], new Date()) as unknown as (typeof list)[number] | undefined;
+      if (!today) return;
+      for (const f of ['ja', 'name', 'latin', 'claim', 'ev'] as const) {
+        const node = el.querySelector<HTMLElement>(`[data-field="${f}"]`);
+        if (node) node.textContent = today[f];
+      }
+      el.querySelector<HTMLAnchorElement>('[data-field="more"]')?.setAttribute('href', `#jar-${today.id}`);
+    });
+  }
+  document.addEventListener('astro:page-load', refresh);
+</script>
+
+<style>
+  .day-sign {
+    margin: 1.5rem 0;
+    border: 2px solid #5af0c8;
+    border-radius: 10px;
+    background: #071412;
+    box-shadow: 0 0 18px #5af0c855, inset 0 0 18px #5af0c822;
+  }
+  summary {
+    cursor: pointer;
+    list-style: none;
+    display: grid;
+    justify-items: center;
+    gap: 0.15rem;
+    padding: 1rem;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .label {
+    color: #b48cff;
+    font-size: 0.85rem;
+  }
+  .label small {
+    color: var(--muted);
+  }
+  .ja {
+    font-size: 2rem;
+    color: #e6fff8;
+    text-shadow: 0 0 12px #5af0c8;
+  }
+  .name {
+    font-family: var(--font-display);
+    color: #5af0c8;
+  }
+  .hint {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .back {
+    padding: 0 1rem 1rem;
+    text-align: center;
+  }
+  .back p {
+    margin: 0.25rem 0;
+  }
+  .latin {
+    font-style: italic;
+    color: var(--muted);
+  }
+  .ev {
+    font-size: 0.8rem;
+    color: #ffd24a;
+  }
+  .more {
+    color: #9fd8ff;
+    font-size: 0.85rem;
+  }
+</style>

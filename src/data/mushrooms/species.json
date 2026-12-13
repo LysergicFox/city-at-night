@@ -1,0 +1,337 @@
+[
+  {
+    "id": "lions-mane",
+    "name": "Lion's mane",
+    "latin": "Hericium erinaceus",
+    "ja": "ヤマブシタケ",
+    "kind": "both",
+    "colour": "#f2ead8",
+    "difficulty": 2,
+    "compounds": ["hericenones (fruiting body)", "erinacines (mycelium)", "beta-glucans"],
+    "goals": ["focus"],
+    "benefits": [
+      {
+        "claim": "Better scores on a cognitive scale in older adults with mild cognitive impairment, which faded after stopping",
+        "evidence": "early-human",
+        "note": "One small trial: 30 people, 16 weeks.",
+        "source": { "label": "Mori et al. 2009, Phytotherapy Research", "url": "https://pubmed.ncbi.nlm.nih.gov/18844328/" }
+      },
+      {
+        "claim": "Faster on one attention task an hour after a dose in young adults; stress lower after 28 days, but only as a trend",
+        "evidence": "early-human",
+        "note": "Pilot of 41 people; most measures showed no effect.",
+        "source": { "label": "Docherty et al. 2023, Nutrients", "url": "https://pubmed.ncbi.nlm.nih.gov/38004235/" }
+      },
+      {
+        "claim": "Its compounds stimulate nerve growth factor in cells and animals",
+        "evidence": "lab",
+        "source": { "label": "Mori et al. 2009 (background)", "url": "https://pubmed.ncbi.nlm.nih.gov/18844328/" }
+      }
+    ],
+    "grow": {
+      "substrate": "Supplemented hardwood sawdust (masters mix)",
+      "temp": "18–24 °C to fruit",
+      "days": "About 4 weeks to the first harvest",
+      "note": "Fruits from a small cut in the bag. Spines yellow and turn sour if left too long."
+    },
+    "wild": {
+      "season": "Late summer to autumn",
+      "habitat": "Wounds on living or dead hardwoods, often oak and beech",
+      "identify": "A white cascade of soft spines, no cap or gills",
+      "lookalike": { "name": "Other Hericium species (bear's head, comb tooth)", "latin": "Hericium americanum, H. coralloides", "danger": "none" }
+    },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "oyster",
+    "name": "Oyster (pink, blue, golden, king)",
+    "latin": "Pleurotus spp.",
+    "ja": "ヒラタケ",
+    "kind": "both",
+    "colour": "#ff8fb8",
+    "difficulty": 1,
+    "compounds": ["lovastatin (naturally occurring)", "ergothioneine", "beta-glucans"],
+    "goals": ["heart"],
+    "benefits": [
+      {
+        "claim": "Lower triglycerides and oxidised LDL after three weeks of oyster mushroom soup",
+        "evidence": "early-human",
+        "note": "Small and short; a later trial in a different group found no cholesterol change.",
+        "source": { "label": "Schneider et al. 2011, Journal of Functional Foods", "url": "https://doaj.org/article/d08adb3fa2a546fbb50dd7e963603f0e" }
+      },
+      {
+        "claim": "May improve blood lipids and glucose, though results vary between trials",
+        "evidence": "early-human",
+        "source": { "label": "Systematic review of clinical trials, Nutrients 2020", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7230384/" }
+      }
+    ],
+    "grow": {
+      "substrate": "Straw, coffee grounds, hardwood pellets: almost anything",
+      "temp": "Pink 20–30 °C; blue and grey 10–21 °C; golden 18–28 °C",
+      "days": "2–3 weeks to the first flush",
+      "note": "The beginner's mushroom: fast, forgiving and loves fresh air. Pink and golden fade quickly once picked."
+    },
+    "wild": {
+      "season": "Autumn to spring (pearl oyster likes the cold)",
+      "habitat": "Shelves on dead or dying hardwood",
+      "identify": "Shelf-like caps, gills running down a short off-centre stem, lilac spore print",
+      "lookalike": { "name": "Angel wings", "latin": "Pleurocybella porrigens", "danger": "deadly" }
+    },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "reishi",
+    "name": "Reishi",
+    "latin": "Ganoderma lucidum",
+    "ja": "レイシ",
+    "kind": "cultivated",
+    "colour": "#c2412a",
+    "difficulty": 3,
+    "compounds": ["triterpenes (ganoderic acids)", "polysaccharides"],
+    "goals": ["calm", "immunity"],
+    "benefits": [
+      {
+        "claim": "With cancer treatment: raised some immune cell counts and improved reported quality of life; no clear effect on tumours or survival",
+        "evidence": "early-human",
+        "note": "Cochrane review of five small trials, mostly low quality.",
+        "source": { "label": "Jin et al. 2016, Cochrane review", "url": "https://pubmed.ncbi.nlm.nih.gov/27045603/" }
+      },
+      {
+        "claim": "Used for two thousand years in Chinese medicine for calm, sleep and long life (霊芝, the \"mushroom of immortality\")",
+        "evidence": "traditional",
+        "source": { "label": "Wachtel-Galor et al. 2011, Herbal Medicine (NCBI Bookshelf)", "url": "https://www.ncbi.nlm.nih.gov/books/NBK92757/" }
+      }
+    ],
+    "grow": {
+      "substrate": "Hardwood sawdust or logs",
+      "temp": "24–30 °C, very humid",
+      "days": "2–3 months",
+      "note": "High CO₂ makes it grow branching antlers; fresh air makes the classic lacquered fan. Too woody to eat: made into tea or extract."
+    },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "turkey-tail",
+    "name": "Turkey tail",
+    "latin": "Trametes versicolor",
+    "ja": "カワラタケ",
+    "kind": "both",
+    "colour": "#7a6ad8",
+    "difficulty": 3,
+    "compounds": ["PSK (polysaccharide-K)", "PSP (polysaccharopeptide)"],
+    "goals": ["immunity"],
+    "benefits": [
+      {
+        "claim": "PSK, a drug extracted from it, improved survival after surgery for gastric and colorectal cancer in Japanese trials",
+        "evidence": "strong",
+        "note": "Pooled randomised trials of the prescription drug PSK (Krestin), alongside chemotherapy. This doesn't carry over to home-made tea or supplements.",
+        "source": { "label": "Network meta-analysis, Oncotarget 2017", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5687673/" }
+      },
+      {
+        "claim": "Safe up to 9 g a day in women after breast cancer radiotherapy, with possible immune recovery",
+        "evidence": "early-human",
+        "note": "Phase 1 safety trial of 11 women; the immune results were secondary.",
+        "source": { "label": "Torkelson et al. 2012, ISRN Oncology", "url": "https://pubmed.ncbi.nlm.nih.gov/22701186/" }
+      }
+    ],
+    "grow": {
+      "substrate": "Hardwood logs or sawdust",
+      "temp": "15–25 °C",
+      "days": "Months on logs",
+      "note": "Grown for tea and extract, not for eating: it's leathery."
+    },
+    "wild": {
+      "season": "All year",
+      "habitat": "Overlapping rosettes on dead hardwood",
+      "identify": "Thin, velvety, banded fans with tiny pores underneath (not gills)",
+      "lookalike": { "name": "False turkey tail", "latin": "Stereum ostrea", "danger": "harmless" }
+    },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "cordyceps",
+    "name": "Cordyceps",
+    "latin": "Cordyceps militaris",
+    "ja": "サナギタケ",
+    "kind": "cultivated",
+    "colour": "#ff8a1e",
+    "difficulty": 4,
+    "compounds": ["cordycepin", "adenosine"],
+    "goals": ["energy"],
+    "benefits": [
+      {
+        "claim": "After three weeks of a cordyceps blend, higher VO₂max and longer time to exhaustion in high-intensity exercise; little effect after one week",
+        "evidence": "early-human",
+        "note": "28 people; funded by the ingredient's maker.",
+        "source": { "label": "Hirsch et al. 2017, Journal of Dietary Supplements", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5236007/" }
+      }
+    ],
+    "grow": {
+      "substrate": "Brown rice and nutrient broth in jars",
+      "temp": "18–22 °C, needs light to turn orange",
+      "days": "6–8 weeks",
+      "note": "Liquid culture into jars; bright orange fingers reach toward the light. Wild cordyceps grows from insect larvae; this species is grown on grain."
+    },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "shiitake",
+    "name": "Shiitake",
+    "latin": "Lentinula edodes",
+    "ja": "シイタケ",
+    "kind": "cultivated",
+    "colour": "#a8693a",
+    "difficulty": 3,
+    "compounds": ["lentinan", "eritadenine", "ergothioneine"],
+    "goals": ["immunity"],
+    "benefits": [
+      {
+        "claim": "Eating 5–10 g a day for four weeks raised immune cell activity and lowered an inflammation marker",
+        "evidence": "early-human",
+        "note": "52 healthy adults; immune markers, not fewer illnesses. Funded by mushroom growers' groups.",
+        "source": { "label": "Dai et al. 2015, J Am Coll Nutr", "url": "https://pubmed.ncbi.nlm.nih.gov/25866155/" }
+      }
+    ],
+    "grow": {
+      "substrate": "Oak logs or supplemented sawdust blocks",
+      "temp": "Cold shock to start fruiting; 10–25 °C",
+      "days": "Blocks: about 3 months (they brown and \"pop\" first). Logs: 6–12 months.",
+      "note": "Logs keep fruiting for years."
+    },
+    "safety": "Raw or undercooked shiitake can cause shiitake dermatitis, an itchy whip-like rash. Cook it well.",
+    "safetySource": { "label": "Shiitake mushroom dermatitis: a review, 2016", "url": "https://pubmed.ncbi.nlm.nih.gov/27566177/" },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "enoki",
+    "name": "Enoki",
+    "latin": "Flammulina velutipes",
+    "ja": "エノキタケ",
+    "kind": "both",
+    "colour": "#fff6c8",
+    "difficulty": 3,
+    "compounds": ["polysaccharides", "FIP-fve (an immunomodulatory protein)", "ergothioneine"],
+    "goals": ["immunity"],
+    "benefits": [
+      {
+        "claim": "Its polysaccharides and proteins show antioxidant, immune and anti-tumour effects in cells and animals",
+        "evidence": "lab",
+        "note": "No human trials yet.",
+        "source": { "label": "Tang et al. 2016, Frontiers in Pharmacology", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5141589/" }
+      }
+    ],
+    "grow": {
+      "substrate": "Sawdust in bottles",
+      "temp": "Cold: 4–10 °C to fruit",
+      "days": "About 2 months",
+      "note": "Shop enoki are grown in the dark with high CO₂ through paper collars: that's what makes them long, white and thin. Wild ones are short with orange-brown caps."
+    },
+    "wild": {
+      "season": "Winter (the velvet shank)",
+      "habitat": "Dead elm, willow and other hardwoods",
+      "identify": "Sticky orange-brown caps, velvety dark stems, white spore print",
+      "lookalike": { "name": "Funeral bell", "latin": "Galerina marginata", "danger": "deadly" }
+    },
+    "safety": "Packaged enoki has caused Listeria outbreaks. Always cook it.",
+    "safetySource": { "label": "CDC: 2020 Listeria outbreak linked to enoki", "url": "https://archive.cdc.gov/www_cdc_gov/listeria/outbreaks/enoki-mushrooms-03-20/index.html" },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "maitake",
+    "name": "Maitake (hen of the woods)",
+    "latin": "Grifola frondosa",
+    "ja": "マイタケ",
+    "kind": "both",
+    "colour": "#8a7a5a",
+    "difficulty": 4,
+    "compounds": ["beta-glucans (D-fraction)"],
+    "goals": ["immunity"],
+    "benefits": [
+      {
+        "claim": "An extract changed immune function in breast cancer patients, raising some markers and lowering others depending on the dose",
+        "evidence": "early-human",
+        "note": "Phase 1/2 trial of 34 women; the authors warn effects can go both ways.",
+        "source": { "label": "Deng et al. 2009, J Cancer Res Clin Oncol", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3751581/" }
+      }
+    ],
+    "grow": {
+      "substrate": "Supplemented hardwood sawdust",
+      "temp": "13–18 °C to fruit",
+      "days": "3–4 months",
+      "note": "Slow and fussy indoors."
+    },
+    "wild": {
+      "season": "Late summer to autumn",
+      "habitat": "At the base of oaks, returning to the same tree each year",
+      "identify": "A grey-brown rosette of many small overlapping spoon caps with pores underneath",
+      "lookalike": { "name": "Black-staining polypore", "latin": "Meripilus sumstinei", "danger": "harmless" }
+    },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "chicken-of-the-woods",
+    "name": "Chicken of the woods",
+    "latin": "Laetiporus sulphureus",
+    "ja": "アイカワタケ",
+    "kind": "wild",
+    "colour": "#ffb21e",
+    "compounds": [],
+    "goals": [],
+    "benefits": [],
+    "wild": {
+      "season": "Late spring to autumn",
+      "habitat": "Shelves on living or dead hardwoods, especially oak",
+      "identify": "Bright orange shelves with a sulphur-yellow pore surface underneath; no gills",
+      "lookalike": { "name": "Jack-o'-lantern", "latin": "Omphalotus illudens", "danger": "poisonous" }
+    },
+    "safety": "Some people react to it (swollen lips, stomach upset). Cook thoroughly and try a small amount the first time. Avoid ones growing on conifers or eucalyptus.",
+    "safetySource": { "label": "Missouri Dept. of Conservation field guide", "url": "https://mdc.mo.gov/discover-nature/field-guide/sulfur-colored-chicken-woods" },
+    "grown": false,
+    "note": "",
+    "draft": true
+  },
+  {
+    "id": "psilocybin",
+    "name": "Psilocybin mushrooms (research)",
+    "latin": "Psilocybe spp.",
+    "ja": "シビレタケ",
+    "kind": "research",
+    "colour": "#9b6bff",
+    "compounds": ["psilocybin", "psilocin"],
+    "goals": [],
+    "benefits": [
+      {
+        "claim": "Psilocybin with therapy reduced depression in a small randomised trial, compared with waiting for treatment",
+        "evidence": "early-human",
+        "note": "24 people, two supervised sessions with psychotherapy.",
+        "source": { "label": "Davis et al. 2021, JAMA Psychiatry", "url": "https://pubmed.ncbi.nlm.nih.gov/33146667/" }
+      },
+      {
+        "claim": "A single 25 mg dose reduced treatment-resistant depression more than 1 mg at three weeks; side effects included suicidal ideation in every group",
+        "evidence": "early-human",
+        "note": "Phase 2 trial of 233 adults; the authors call for larger, longer trials.",
+        "source": { "label": "Goodwin et al. 2022, NEJM", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9873942/" }
+      }
+    ],
+    "safety": "Illegal to grow or possess in most places. Studied only in controlled clinical settings, with screening and psychological support. Here as research, not something I grow.",
+    "grown": false,
+    "note": "",
+    "draft": true
+  }
+]

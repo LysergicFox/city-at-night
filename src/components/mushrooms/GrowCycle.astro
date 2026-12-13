@@ -1,0 +1,80 @@
+---
+/**
+ * The farm's grow cycle (docs/DESIGN.md §4.2): the five stations along the
+ * left wall, in order. Each <section id="station-…"> is what the camera passes;
+ * the text is a general how-to drafted by Claude: make it yours.
+ */
+const steps = [
+  {
+    id: 'culture',
+    ja: '培養',
+    title: 'Culture work',
+    text: 'Everything starts sterile. In front of a flow hood, a piece of mushroom or a spore print goes onto agar; clean mycelium is cut out and moved on until a pure culture is left, then used to colonise jars of sterilised grain (grain spawn).',
+  },
+  {
+    id: 'substrate',
+    ja: '培地',
+    title: 'Substrate',
+    text: 'The food the mushrooms grow on: straw pasteurised in hot water for oysters, or hardwood sawdust and bran, sterilised in a pressure cooker, for lion\'s mane, shiitake and reishi.',
+  },
+  {
+    id: 'colonise',
+    ja: '菌糸',
+    title: 'Colonising',
+    text: 'Spawn is mixed into the substrate and bagged. In the warm dark, mycelium spreads through it over two to six weeks, turning the bag from brown to solid white. Green or black spots mean contamination.',
+  },
+  {
+    id: 'fruit',
+    ja: '発生',
+    title: 'Fruiting',
+    text: 'A cut in the bag, fresh air, light and high humidity tell the mycelium it has reached the surface. Pins appear, and a few days later the first flush is ready. Most blocks give two or three flushes.',
+  },
+  {
+    id: 'harvest',
+    ja: '収穫',
+    title: 'Harvest',
+    text: 'Picked just before the caps flatten or the spines yellow, weighed, and cooked the same day. The spent block goes to the compost or the garden.',
+  },
+];
+---
+
+<ol class="cycle">
+  {
+    steps.map((s, i) => (
+      <li id={`station-${s.id}`}>
+        <p class="n">
+          {String(i + 1).padStart(2, '0')} <span lang="ja">{s.ja}</span>
+        </p>
+        <h3>{s.title}</h3>
+        <p>{s.text}</p>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .cycle {
+    list-style: none;
+    margin: 1rem 0;
+    padding: 0;
+    display: grid;
+    gap: 1rem;
+  }
+  li {
+    padding-left: 0.8rem;
+    border-left: 2px solid #5af0c8;
+  }
+  .n {
+    margin: 0;
+    font-family: var(--font-display);
+    color: #5af0c8;
+    font-size: 0.8rem;
+  }
+  h3 {
+    margin: 0.1rem 0 0.25rem;
+    color: #e6fff8;
+  }
+  li p:last-child {
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,26 @@
+---
+/** An evidence badge: how strong the research behind a claim is. */
+import { EVIDENCE, type Evidence } from '../../data/mushrooms/pick';
+
+interface Props {
+  e: Evidence;
+}
+const ev = EVIDENCE[Astro.props.e];
+---
+
+<span class="badge" style={`--b:${ev.colour}`} title={ev.label}>{ev.label}</span>
+
+<style>
+  .badge {
+    display: inline-block;
+    margin-right: 0.4rem;
+    padding: 0 0.45rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #0b0812;
+    background: var(--b);
+    white-space: nowrap;
+  }
+</style>

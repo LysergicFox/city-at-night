@@ -279,6 +279,70 @@ export function phoneCall(ctx: AudioContext, out: AudioNode, noise: Noise) {
   };
 }
 
+/* ------------------------------------------------------------ Kinoko-dō */
+
+/** The puffball, poked: a soft "pff" of spores. */
+export const puff: Fx = (ctx, out, noise) => {
+  const t = ctx.currentTime + 0.01;
+  const f = burst(ctx, out, noise, t, 'lowpass', 1400, 0.7, 0.35, 0.01, 0.5);
+  f.frequency.exponentialRampToValueAtTime(260, t + 0.45);
+  tone(ctx, out, 'sine', 95, t, 0.22, 0.005, 0.14);
+  return 0.7;
+};
+
+/** The golden mushroom: a rising run of bell tones. */
+export const sparkle: Fx = (ctx, out) => {
+  const t = ctx.currentTime + 0.02;
+  [1046.5, 1318.5, 1568, 2093, 2637].forEach((f, i) => {
+    tone(ctx, out, 'sine', f, t + i * 0.07, 0.11, 0.004, 0.9);
+    tone(ctx, out, 'triangle', f * 2.01, t + i * 0.07, 0.025, 0.004, 0.4);
+  });
+  return 1.5;
+};
+
+/** A block flushing: a soft wet pop and a quick rising squelch. */
+export const flush: Fx = (ctx, out, noise) => {
+  const t = ctx.currentTime + 0.01;
+  const o = tone(ctx, out, 'sine', 170, t, 0.3, 0.004, 0.14);
+  o.frequency.exponentialRampToValueAtTime(520, t + 0.1);
+  const b = burst(ctx, out, noise, t + 0.03, 'bandpass', 600, 3, 0.1, 0.03, 0.45);
+  b.frequency.exponentialRampToValueAtTime(1800, t + 0.45);
+  return 0.7;
+};
+
+/** A jar slid off the shelf: a little wood scrape, then a glass clink. */
+export const clink: Fx = (ctx, out, noise) => {
+  const t = ctx.currentTime + 0.01;
+  burst(ctx, out, noise, t, 'bandpass', 900, 1.5, 0.05, 0.03, 0.22);
+  [2900, 4400, 6100].forEach((f, i) => tone(ctx, out, 'sine', f * rand(1, 1.02), t + 0.24, 0.06 / (i + 1), 0.002, 0.5));
+  return 0.9;
+};
+
+/** The tonic brewer: bubbling, a pour, then the card printing. */
+export const brew: Fx = (ctx, out, noise) => {
+  const t = ctx.currentTime + 0.02;
+  for (let i = 0; i < 14; i++) {
+    const s = t + i * 0.06 + Math.random() * 0.04;
+    const o = tone(ctx, out, 'sine', rand(250, 480), s, 0.07, 0.003, 0.06);
+    o.frequency.exponentialRampToValueAtTime(rand(700, 1200), s + 0.06);
+  }
+  burst(ctx, out, noise, t + 0.9, 'bandpass', 1400, 0.8, 0.07, 0.08, 0.7);
+  for (let i = 0; i < 8; i++) burst(ctx, out, noise, t + 1.7 + i * 0.05, 'bandpass', 3200, 4, 0.05, 0.003, 0.03);
+  return 2.3;
+};
+
+/** The sleeping portal stirring: a low whoosh with a shimmer on top. */
+export const whoosh: Fx = (ctx, out, noise) => {
+  const t = ctx.currentTime + 0.02;
+  const b = burst(ctx, out, noise, t, 'bandpass', 150, 1.2, 0.28, 0.6, 1.4);
+  b.frequency.exponentialRampToValueAtTime(1600, t + 0.7);
+  b.frequency.exponentialRampToValueAtTime(220, t + 2);
+  const o = tone(ctx, out, 'sine', 55, t, 0.25, 0.4, 1.6);
+  o.frequency.exponentialRampToValueAtTime(110, t + 1.2);
+  [880, 1320, 1760].forEach((f, i) => tone(ctx, out, 'triangle', f, t + 0.4 + i * 0.12, 0.025, 0.2, 1.0));
+  return 2.3;
+};
+
 /** Plays an effect at a world position, if sound is on. */
 export function playAt(fx: Fx, x: number, y: number, z: number, opts?: { ref?: number }) {
   if (!sound.running) return 0;

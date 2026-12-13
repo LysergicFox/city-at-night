@@ -1,0 +1,46 @@
+---
+/** Legend for the evidence badges, plus the not-medical-advice line. */
+import { EVIDENCE, type Evidence } from '../../data/mushrooms/pick';
+import Badge from './Badge.astro';
+const keys = Object.keys(EVIDENCE) as Evidence[];
+const meaning: Record<Evidence, string> = {
+  strong: 'pooled randomised trials in people',
+  'early-human': 'small or few human trials',
+  lab: 'cells or animals only',
+  traditional: 'historical use, not tested',
+};
+---
+
+<div class="key">
+  <ul>
+    {
+      keys.map((k) => (
+        <li>
+          <Badge e={k} /> {meaning[k]}
+        </li>
+      ))
+    }
+  </ul>
+  <p>Not medical advice: talk to a doctor before taking anything for your health.</p>
+</div>
+
+<style>
+  .key {
+    margin: 1rem 0;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #ffffff1f;
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+  ul {
+    margin: 0 0 0.4rem;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.25rem;
+  }
+  p {
+    margin: 0;
+    color: var(--muted);
+  }
+</style>

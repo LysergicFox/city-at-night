@@ -18,11 +18,21 @@ export function thunder() {
   ambience?.thunder();
 }
 
-/** The Japanese building's interior, relative to its block (JapaneseBuilding.tsx). */
-const INSIDE = { w: 3.5, d: 4, h: 7.2 };
+/** Interiors, relative to their blocks (JapaneseBuilding.tsx, KinokoBuilding.tsx). */
+const INTERIORS = [
+  { id: 'interest-japanese', w: 3.5, d: 4, y0: -1, y1: 7.2 },
+  { id: 'interest-mushrooms', w: 3.5, d: 4, y0: -4, y1: 7.2 },
+];
 
 export function SoundScape({ layout, wet }: { layout: CityLayout; wet: boolean }) {
-  const jp = useMemo(() => layout.blocks.find((b) => b.id === 'interest-japanese'), [layout]);
+  const rooms = useMemo(
+    () =>
+      INTERIORS.flatMap((r) => {
+        const b = layout.blocks.find((x) => x.id === r.id);
+        return b ? [{ ...r, x: b.x, z: b.z }] : [];
+      }),
+    [layout],
+  );
   const fwd = useMemo(() => new THREE.Vector3(), []);
   const up = useMemo(() => new THREE.Vector3(), []);
   const last = useRef({ outdoor: -1, street: -1, altitude: -1, wet: !wet });
@@ -41,7 +51,7 @@ export function SoundScape({ layout, wet }: { layout: CityLayout; wet: boolean }
     up.set(0, 1, 0).applyQuaternion(camera.quaternion);
     sound.setListener(p.x, p.y, p.z, fwd.x, fwd.y, fwd.z, up.x, up.y, up.z);
 
-    const inside = !!jp && Math.abs(p.x - jp.x) < INSIDE.w && Math.abs(p.z - jp.z) < INSIDE.d && p.y < INSIDE.h;
+    const inside = rooms.some((r) => Math.abs(p.x - r.x) < r.w && Math.abs(p.z - r.z) < r.d && p.y > r.y0 && p.y < r.y1);
     const m = {
       outdoor: inside ? 0 : 1,
       street: THREE.MathUtils.clamp(1 - (p.y - 3) / 22, 0, 1),

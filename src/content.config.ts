@@ -79,4 +79,58 @@ const japaneseWords = defineCollection({
   }),
 });
 
-export const collections = { projects, jobs, interests, japaneseWords };
+
+/**
+ * The mushroom building's species catalogue (docs/DESIGN.md §4.2). Feeds the
+ * jar wall, mushroom-of-the-day sign, tonic machine, farm rack tags, lab
+ * screens and forest cards. Drafted by Claude with sources: review, then
+ * set `draft: false`.
+ */
+const source = z.object({ label: z.string(), url: z.string().url() });
+const mushroomSpecies = defineCollection({
+  loader: file('src/data/mushrooms/species.json'),
+  schema: z.object({
+    name: z.string(),
+    latin: z.string(),
+    /** Japanese name, for signs and jar labels. */
+    ja: z.string().optional(),
+    /** research = shown in the lab only, never grown. */
+    kind: z.enum(['cultivated', 'wild', 'both', 'research']),
+    /** Jar glow and label accent. */
+    colour: z.string(),
+    /** 1 (easy) to 5 (hard) to grow. */
+    difficulty: z.number().int().min(1).max(5).optional(),
+    compounds: z.array(z.string()).default([]),
+    /** Tonic machine goals this species answers. */
+    goals: z.array(z.enum(['focus', 'immunity', 'energy', 'calm', 'heart'])).default([]),
+    benefits: z
+      .array(
+        z.object({
+          claim: z.string(),
+          /** strong: pooled randomised trials; early-human: small or few human trials; lab: cells/animals only; traditional: historical use. */
+          evidence: z.enum(['strong', 'early-human', 'lab', 'traditional']),
+          note: z.string().optional(),
+          source,
+        }),
+      )
+      .default([]),
+    grow: z.object({ substrate: z.string(), temp: z.string(), days: z.string(), note: z.string().optional() }).optional(),
+    wild: z
+      .object({
+        season: z.string(),
+        habitat: z.string(),
+        identify: z.string(),
+        lookalike: z.object({ name: z.string(), latin: z.string(), danger: z.enum(['deadly', 'poisonous', 'harmless', 'none']) }),
+      })
+      .optional(),
+    safety: z.string().optional(),
+    safetySource: source.optional(),
+    /** Have I grown (or found) it myself? */
+    grown: z.boolean().default(false),
+    /** My own note. */
+    note: z.string().default(''),
+    draft: z.boolean().default(true),
+  }),
+});
+
+export const collections = { projects, jobs, interests, japaneseWords, mushroomSpecies };

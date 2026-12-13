@@ -81,6 +81,34 @@ The first interior built, proving the interior pipeline before the arcade and th
 
 **Models:** **CC0 asset packs** (e.g. Kenney, Quaternius, Poly Pizza) for general furniture, with exact downloads listed for approval first, plus **code-built** Japanese-specific props (ticket machine, noren, lanterns, neon kanji signs).
 
+### 4.2 Second interest: the mushroom building, Kinoko-dō (きのこ堂)
+
+Decided 2026-12-13. Mushroom cultivation, foraging and the research on their health benefits. Route `/interests/mushrooms`, next to the Japanese building in the night market row.
+
+**Four spaces:**
+
+| Space | On the path? | Content |
+|---|---|---|
+| **Apothecary** (street level) | Main path, start | Health benefits, the friendly overview. A **jar wall** (one glowing jar per species: click to slide it out and show its card), a **mushroom-of-the-day** neon sign over the counter (rotates by date, click to flip), and a **tonic brewing machine** (pick a goal, it brews a glowing tonic and prints the matching species' card with its evidence badge). The portal stands in the shop. |
+| **Underground grow farm** (down a stairwell) | Main path, end | Cultivation. One wall is the **grow cycle** in order (agar and grain spawn → substrate prep → colonising bags → fruiting tent → harvest table), each station a step of the write-up; click a fruiting block to make it flush. The other wall is **racks by species**, tagged from the catalogue, with each species' grow notes. Cultivated, legal species only. |
+| **Lab** (through the portal) | Optional | The science deep-dive: compounds, studies and sources on screens, under microscopes and on a whiteboard. **Psilocybin appears here only, as clinical research** (depression, PTSD trials), never as something grown. |
+| **Pocket forest** (through the portal) | Optional | Foraging, a fantasy forest floor outside the city. Wild mushrooms glow faintly on logs and trees: find and click one to see its card (season, habitat, identification) beside its **dangerous lookalike** with a warning. |
+
+**The portal:** one gateway in the apothecary, grown over with glowing mycelium threads and bioluminescent mushrooms, with two symbols on it (a flask for the lab, a leaf for the forest). Going through plays a short psychedelic trip: a kaleidoscope of colour and fractal mushroom shapes, then you land in the chosen space. Lab and forest are reached only through it (off the main scroll); each needs a way back to the shop.
+
+**Content: a species catalogue** (data file, the building's equivalent of the word list). One entry per species: name, Latin name, key compounds, benefits each with an **evidence badge** (strong human trials / early human studies / lab or animal only / traditional use) and a source link, grow difficulty, cultivated or foraged (with season, habitat and lookalikes for wild ones), and whether I've grown it. It feeds the jars, the day sign, the tonic machine, the rack tags, the lab screens and the forest cards. **Claude drafts the research with real citations and conservative ratings, marked as drafts; I review and add my own notes.** A short "not medical advice" line sits on the tonic machine and in the write-up.
+
+**Starting species:** lion's mane; the oyster family (pink, blue, golden, king); reishi; turkey tail; cordyceps (militaris); shiitake; enoki; wild species such as chicken of the woods (others to pick when drafting); psilocybin (lab research only).
+
+**Look:** sign きのこ堂 ("mushroom hall"). Bioluminescent accents, ghostly teal-green and soft violet, with warm amber jar light in the apothecary; the portal trip goes full rainbow. Mushrooms are **scripted in Blender as stylised but recognisable shapes** (oyster shelves in clusters, shaggy lion's mane, orange cordyceps fingers, lacquered reishi fans), reviewed on a mushroom prop sheet first. Follow `docs/MODEL_GUIDELINES.md`.
+
+**Sound and eggs:** synthesised ambience per space (shop: clinking jars, soft hum; farm: humidifier mist, fans, drips; lab: bubbling, equipment beeps; forest: wind, birds), a shimmering whoosh for the portal, and about 4–6 new easter eggs on the counter (e.g. poke a puffball for a spore cloud, a hidden golden mushroom).
+
+**Phases** (each with its own prop sheet review and push):
+1. Exterior, apothecary and farm, the species catalogue, jar wall, day sign and tonic machine. The portal is there but dormant.
+2. The portal opens: the trip effect and the lab.
+3. The pocket forest.
+
 ## 5. Visual identity
 
 - Cyberpunk / synthwave base: emissive neon, bloom, fog, wet reflective streets, rain.

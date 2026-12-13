@@ -17,6 +17,8 @@ export interface SheetItem {
   file: string;
   label: string;
   note: string;
+  /** Glass the model leaves to code (docs/MODEL_GUIDELINES.md): a clear cylinder of radius r and height h, in metres. */
+  glass?: { r: number; h: number; tint?: string };
 }
 
 const COLS = 4;
@@ -25,7 +27,19 @@ const CELL = 2.2; // world units per cell
 function Item({ item, index, rows }: { item: SheetItem; index: number; rows: number }) {
   const gltf = useGLTF(url(`models/${item.file}`));
   const group = useRef<THREE.Group>(null);
-  const model = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
+  const model = useMemo(() => {
+    const m = gltf.scene.clone(true);
+    if (item.glass) {
+      const { r, h, tint = '#ffffff' } = item.glass;
+      const glass = new THREE.Mesh(
+        new THREE.CylinderGeometry(r, r, h, 40, 1, true),
+        new THREE.MeshPhysicalMaterial({ color: tint, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      glass.position.y = h / 2;
+      m.add(glass);
+    }
+    return m;
+  }, [gltf.scene, item.glass]);
   const col = index % COLS;
   const row = Math.floor(index / COLS);
   const cx = (col - (COLS - 1) / 2) * CELL;

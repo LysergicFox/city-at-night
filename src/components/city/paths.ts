@@ -37,6 +37,41 @@ export const JAPANESE_SECTIONS: { floor: string; t: number }[] = [
   { floor: 'loft', t: 0.58 },
 ];
 
+/**
+ * Kinoko-dō: street → door → apothecary (jar wall and day sign, the tonic
+ * brewer, the portal) → down the stairwell → across to the front, then back
+ * along the grow-cycle stations on the left wall → ending on the species racks.
+ */
+export const KINOKO_PATH: PathKey[] = [
+  { t: 0.0, pos: [0, 2.2, 13], look: [0, 2.6, 0], fov: 50 },
+  { t: 0.1, pos: [0, 1.7, 6.5], look: [0, 1.8, 0], fov: 55 },
+  // Apothecary section begins: inside, facing the jar wall and the day sign.
+  { t: 0.18, pos: [0.3, 1.65, 3.0], look: [-0.3, 1.8, -4], fov: 60 },
+  { t: 0.28, pos: [0.1, 1.6, 0.9], look: [-0.6, 1.65, -4], fov: 60 },
+  // Turn right to the tonic brewer.
+  { t: 0.38, pos: [0.9, 1.55, 1.9], look: [3.4, 1.05, 2.6], fov: 60 },
+  // Then left to the portal.
+  { t: 0.46, pos: [0.8, 1.6, 0.6], look: [-3.5, 1.4, -0.7], fov: 60 },
+  // Farm section begins: the top of the stairs.
+  { t: 0.54, pos: [2.8, 1.65, 1.8], look: [2.8, 0.2, -2.2], fov: 62 },
+  { t: 0.62, pos: [2.8, 0.2, -1.2], look: [2.6, -1.8, -4], fov: 62 },
+  // The foot of the stairs: turn into the room, then cross to the culture bench.
+  { t: 0.68, pos: [2.2, -2.0, -3.0], look: [-1.0, -2.2, 2.0], fov: 62 },
+  { t: 0.75, pos: [0.7, -2.0, 1.9], look: [-3.5, -2.5, 2.3], fov: 62 },
+  { t: 0.81, pos: [0.7, -2.0, 0.9], look: [-3.5, -2.5, 0.8], fov: 62 },
+  { t: 0.87, pos: [0.7, -2.0, -0.5], look: [-3.5, -2.4, -0.6], fov: 62 },
+  { t: 0.93, pos: [0.6, -2.0, -1.9], look: [-3.5, -2.6, -2.2], fov: 62 },
+  // End facing the racks on the right wall, framed left of the panel.
+  { t: 1.0, pos: [-0.4, -1.9, 1.5], look: [3.5, -2.55, 3.0], fov: 62 },
+];
+
+export const KINOKO_SECTIONS: { floor: string; t: number }[] = [
+  { floor: 'outside', t: 0 },
+  { floor: 'apothecary', t: 0.18 },
+  { floor: 'farm', t: 0.54 },
+  { floor: 'racks', t: 0.95 },
+];
+
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
 /** Sample a path at t ∈ [0,1]; writes position/look (relative) and returns the fov. */

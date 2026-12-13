@@ -1,7 +1,8 @@
 ---
 /**
  * A hobby building in the night market. The sections mirror the 3D scroll path
- * (docs/DESIGN.md §4.1): outside → izakaya (ground floor) → study loft.
+ * (docs/DESIGN.md §4.1, §4.2): Japanese is outside → izakaya → study loft;
+ * mushrooms is outside → apothecary → farm → racks.
  */
 import Base from '../../layouts/Base.astro';
 import { getCollection, render } from 'astro:content';
@@ -12,6 +13,13 @@ import Ja from '../../components/japanese/Ja.astro';
 import KanjiSign from '../../components/japanese/KanjiSign.astro';
 import TicketMachine from '../../components/japanese/TicketMachine.astro';
 import StudyStats from '../../components/japanese/StudyStats.astro';
+import { loadMushrooms } from '../../lib/mushrooms';
+import DaySign from '../../components/mushrooms/DaySign.astro';
+import JarWall from '../../components/mushrooms/JarWall.astro';
+import TonicMachine from '../../components/mushrooms/TonicMachine.astro';
+import GrowCycle from '../../components/mushrooms/GrowCycle.astro';
+import EvidenceKey from '../../components/mushrooms/EvidenceKey.astro';
+import SpeciesCard from '../../components/mushrooms/SpeciesCard.astro';
 
 export async function getStaticPaths() {
   const interests = await getCollection('interests');
@@ -23,6 +31,9 @@ const { Content } = await render(interest);
 const market = districtBySlug.market;
 const isJapanese = interest.id === 'japanese';
 const japanese = isJapanese ? await loadJapanese() : null;
+const isMushrooms = interest.id === 'mushrooms';
+const mushrooms = isMushrooms ? await loadMushrooms() : null;
+const cultivated = mushrooms?.species.filter((s) => s.grow && s.kind !== 'research') ?? [];
 ---
 
 <Base title={interest.data.title} description={interest.data.tagline}>
@@ -56,6 +67,44 @@ const japanese = isJapanese ? await loadJapanese() : null;
           </h2>
           <p>Upstairs is where the actual studying happens.</p>
           <StudyStats />
+          <div class="writeup">
+            <Content />
+          </div>
+        </section>
+      </>
+    ) : isMushrooms && mushrooms ? (
+      <>
+        <section class="floor" data-floor="outside">
+          <p class="shop-sign kinoko" lang="ja">{interest.data.signName}</p>
+          <h1>{interest.data.title}</h1>
+          <p>{interest.data.tagline}</p>
+          {interest.data.since && <p class="since">Growing since {interest.data.since}</p>}
+        </section>
+
+        <section class="floor" data-floor="apothecary">
+          <h2 class="kinoko-h">The apothecary</h2>
+          <p>Upstairs at street level is what mushrooms might do for you, and how sure anyone is. Every claim carries a badge for the strength of its evidence and a link to the study.</p>
+          <EvidenceKey />
+          <DaySign species={mushrooms.species} />
+          <TonicMachine species={mushrooms.species} />
+          <JarWall species={mushrooms.species} />
+          <p class="portal-note">The doorway grown over with glowing mushrooms is closed for now. Something is growing behind it.</p>
+        </section>
+
+        <section class="floor" data-floor="farm">
+          <h2 class="kinoko-h"><span lang="ja">地下農園</span> The grow farm</h2>
+          <p>Down the stairs is where they actually grow. Along the left wall, the cycle from a sterile culture to a harvest; along the right, the racks.</p>
+          <GrowCycle />
+        </section>
+
+        <section class="floor" data-floor="racks">
+          <h3 class="kinoko-h3">On the racks</h3>
+          {cultivated.map((s) => (
+            <details class="rack-card" id={`rack-${s.id}`} style={`--c:${s.colour}`}>
+              <summary>{s.name}</summary>
+              <SpeciesCard s={s} grow />
+            </details>
+          ))}
           <div class="writeup">
             <Content />
           </div>
@@ -101,5 +150,30 @@ const japanese = isJapanese ? await loadJapanese() : null;
   }
   h2 {
     color: var(--neon-market-warm);
+  }
+  .shop-sign.kinoko {
+    color: #5af0c8;
+    text-shadow: 0 0 14px #5af0c899;
+  }
+  .kinoko-h {
+    color: #b48cff;
+  }
+  .kinoko-h3 {
+    color: #5af0c8;
+  }
+  .portal-note {
+    color: var(--muted);
+    font-style: italic;
+  }
+  .rack-card {
+    margin: 0.4rem 0;
+    padding: 0.2rem 0.7rem;
+    border-left: 3px solid var(--c);
+    background: #ffffff06;
+    border-radius: 6px;
+  }
+  .rack-card summary {
+    cursor: pointer;
+    padding: 0.3rem 0;
   }
 </style>

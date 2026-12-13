@@ -7,7 +7,7 @@ import PropSheet, { type SheetItem } from '../../components/dev/PropSheet';
 
 export function getStaticPaths() {
   if (!import.meta.env.DEV) return [];
-  return [{ params: { sheet: 'izakaya' } }, { params: { sheet: 'loft' } }, { params: { sheet: 'street' } }, { params: { sheet: 'kit' } }];
+  return [{ params: { sheet: 'izakaya' } }, { params: { sheet: 'loft' } }, { params: { sheet: 'street' } }, { params: { sheet: 'kit' } }, { params: { sheet: 'kinoko' } }];
 }
 
 const sheets: Record<string, { title: string; items: SheetItem[] }> = {
@@ -56,6 +56,23 @@ const sheets: Record<string, { title: string; items: SheetItem[] }> = {
       { file: 'street/scooter.glb', label: 'Delivery scooter', note: 'Glowing 夜便 box, LED headlight' },
       { file: 'street/pedestrian_umbrella.glb', label: 'Pedestrian, umbrella', note: 'Mid-stride, clear umbrella with a neon rim' },
       { file: 'street/pedestrian_phone.glb', label: 'Pedestrian, phone', note: 'Head bowed to a glowing phone, lit backpack' },
+    ],
+  },
+  kinoko: {
+    title: 'Kinoko-dō props: style sheet (phase 1)',
+    items: [
+      { file: 'kinoko/lions_mane.glb', label: "Lion's mane", note: 'Spined fruit tumbling from a grow bag' },
+      { file: 'kinoko/oyster.glb', label: 'Oyster', note: 'Pink and blue clusters from a straw bucket' },
+      { file: 'kinoko/reishi.glb', label: 'Reishi', note: 'Lacquered antlers and a fan, growing edges' },
+      { file: 'kinoko/turkey_tail.glb', label: 'Turkey tail', note: 'Banded rosettes on a fallen branch' },
+      { file: 'kinoko/cordyceps.glb', label: 'Cordyceps', note: 'Orange fingers on rice in a jar', glass: { r: 0.058, h: 0.125 } },
+      { file: 'kinoko/shiitake.glb', label: 'Shiitake', note: 'Cracked caps on a wax-plugged oak log' },
+      { file: 'kinoko/enoki.glb', label: 'Enoki', note: 'Long white bundles from collared bottles' },
+      { file: 'kinoko/apothecary_jar.glb', label: 'Apothecary jar', note: 'Glass tinted and lit per species in code', glass: { r: 0.075, h: 0.24, tint: '#ffc070' } },
+      { file: 'kinoko/jar_cabinet.glb', label: 'Jar wall', note: 'Hundred-flavour drawers, lit jar shelves' },
+      { file: 'kinoko/tonic_machine.glb', label: 'Tonic brewer', note: 'Five goal buttons, tonic globe, card printer' },
+      { file: 'kinoko/grow_rack.glb', label: 'Fruiting rack', note: 'Grow bars, humidifier, mist line; tent in code' },
+      { file: 'kinoko/portal.glb', label: 'Portal (dormant)', note: 'Root arch, glowing caps, flask and leaf dial' },
     ],
   },
   kit: {
