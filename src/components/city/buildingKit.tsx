@@ -208,6 +208,21 @@ function planKit(layout: CityLayout, count: number, high: boolean): Plan {
 
 /* ================================================================ instancing */
 
+/**
+ * Plain float copies of a geometry's attributes. The models are quantised
+ * (tools/compress-models.mjs): positions are 16-bit, normalised to ±1 with the
+ * real scale on the node, so baking the node transform in needs floats.
+ */
+function toFloat(g: THREE.BufferGeometry) {
+  for (const [name, a] of Object.entries(g.attributes)) {
+    if (a.array instanceof Float32Array && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) continue;
+    const f = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
+    g.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize));
+  }
+  return g;
+}
+
 /** A kit model's meshes with their node transforms baked into the geometry. */
 function useKitParts(name: KitName, dim: boolean) {
   const gltf = useGLTF(url(`models/kit/${name}.glb`));
@@ -217,7 +232,7 @@ function useKitParts(name: KitName, dim: boolean) {
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+      const geometry = toFloat(mesh.geometry.clone()).applyMatrix4(mesh.matrixWorld);
       const dimmed = (m: THREE.Material) => {
         if (!dim) return m;
         const c = (m as THREE.MeshStandardMaterial).clone();

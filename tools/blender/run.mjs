@@ -26,4 +26,9 @@ const r = spawnSync(blender, ['-b', '--factory-startup', '--python', join(here, 
 });
 const out = r.stdout ?? '';
 for (const line of out.split('\n')) if (/^\[props\]|^REPORT|Error|Traceback|^\s+File "|^\w+Error/.test(line)) console.log(line);
-process.exit(r.status ?? 1);
+if (r.status !== 0) process.exit(r.status ?? 1);
+
+// Compress what was just exported (tools/compress-models.mjs skips anything already done).
+const set = args.find((a) => !a.startsWith('--'));
+const c = spawnSync(process.execPath, [join(here, '..', 'compress-models.mjs'), join(here, '..', '..', 'public', 'models', set)], { stdio: 'inherit' });
+process.exit(c.status ?? 1);

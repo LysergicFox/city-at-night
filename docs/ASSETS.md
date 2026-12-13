@@ -10,6 +10,13 @@ Models are single web-ready `.glb` files from
 `public/models/japanese/<file>`. Each one is
 `https://poly.pizza/m/<page-id>`.
 
+The sizes below are as downloaded. Every model in `public/models` (these and the
+Blender-built ones) is since compressed in place by `npm run models:compress`
+(`tools/compress-models.mjs`): quantised, meshopt-compressed geometry, about half
+the original size. The cat is skinned and stays as downloaded. `npm run models`
+compresses what it exports, and drei's `useGLTF` decodes meshopt with a bundled
+decoder.
+
 Shaped by the four photos in `Inspiration/`:
 - A tall, cluttered building with AC units, pipes and cables, vines, potted plants, antennas, and a water tank on the roof.
 - A ramen counter with bowls, chopsticks, soy, stools, a steamer basket and CRT screens.
