@@ -21,7 +21,7 @@ Every egg works with the sound off: each one also changes something on screen, u
 | 7 | Make the cat purr | Study loft | Click the cat six times | Every sixth click it purrs instead: 「ゴロゴロ…」. | `purr` |
 | 8 | Lights out | Study loft, desk lamp | Click the lamp | Switches it off or on: its glow, light, beam and the pool of light on the desk. | `lamp` |
 | 9 | Paper lantern | Study loft, lantern over the table | Click the lantern | Switches it off or on, and the room's light dims with it. | `lantern` |
-| 10 | Drop the needle | Study loft, record cabinet on the right wall | Click the cabinet | Plays (or stops) a jazz trio record with vinyl crackle. The disc spins up and slows down. A 「♪」 pops up. | `record` |
+| 10 | Drop the needle | Study loft, record cabinet under the stats board on the back wall | Click the cabinet | Plays (or stops) a jazz trio record with vinyl crackle. The disc spins up and slows down. A 「♪」 pops up. | `record` |
 | 11 | Thirsty? | Street, any vending machine (main street fillers, the night market) | Click a vending machine | Button chime, a can drops, 「ガコン！」. | `vending` |
 | 12 | Honk! | Street, a moving car on the cross street | Click a car | It toots its horn: 「プップー」 (a scooter goes 「ピッ」). | `honk` |
 

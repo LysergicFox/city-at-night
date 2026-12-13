@@ -97,9 +97,10 @@ export function startAmbience(ctx: AudioContext, out: AudioNode, noise: Noise): 
     const { outdoor, street, altitude } = m;
     const rain = m.wet ? 1 : 0;
     ease(wall.frequency, 650 + outdoor * outdoor * 7500);
-    ease(rainG.gain, rain * (0.16 * outdoor + 0.1 * (1 - outdoor)) * (0.55 + 0.45 * street));
-    ease(patterG.gain, rain * (0.5 * street * outdoor + 0.35 * (1 - outdoor)));
-    ease(rumbleG.gain, (0.22 + 0.12 * street) * (0.45 + 0.55 * outdoor));
+    // Kept low: a bed under everything, not the main event.
+    ease(rainG.gain, rain * (0.075 * outdoor + 0.035 * (1 - outdoor)) * (0.6 + 0.4 * street));
+    ease(patterG.gain, rain * (0.16 * street * outdoor + 0.08 * (1 - outdoor)));
+    ease(rumbleG.gain, (0.15 + 0.1 * street) * (0.3 + 0.7 * outdoor));
     ease(buzzG.gain, 0.004 * street * outdoor);
     ease(windG.gain, 0.05 + 0.2 * altitude * outdoor);
     ease(roomG.gain, 0.08 * (1 - outdoor));
@@ -220,10 +221,10 @@ export function startAmbience(ctx: AudioContext, out: AudioNode, noise: Noise): 
     const g = gain();
     // A crack, then rolls that come and go.
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.55, t + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.28, t + 0.08);
     let at = t + 0.3;
     while (at < t + dur - 0.6) {
-      g.gain.exponentialRampToValueAtTime(rand(0.15, 0.45), at);
+      g.gain.exponentialRampToValueAtTime(rand(0.07, 0.22), at);
       at += rand(0.3, 0.9);
     }
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -246,15 +247,17 @@ function droplets(ctx: AudioContext) {
     const n = 8 * 90;
     for (let k = 0; k < n; k++) {
       const at = Math.floor(Math.random() * (d.length - sr * 0.05));
-      const amp = Math.pow(Math.random(), 3) * 0.5;
+      const amp = Math.pow(Math.random(), 3) * 0.3;
       const decay = 0.002 + Math.random() * 0.012;
-      // A ringing tick: decaying sine at a random pitch, with a noisy start.
+      // A ringing tick: a decaying sine at a random pitch.
       const f = 1500 + Math.random() * 4500;
       const len = Math.floor(decay * sr * 5);
       for (let i = 0; i < len; i++) {
         const tt = i / sr;
         const e = Math.exp(-tt / decay);
-        d[at + i] += amp * e * (0.6 * Math.sin(2 * Math.PI * f * tt) + 0.4 * (Math.random() * 2 - 1) * Math.exp(-tt / 0.001));
+        // A short fade-in so each drop doesn't start with a click.
+        const fadeIn = Math.min(1, i / 24);
+        d[at + i] += amp * e * fadeIn * Math.sin(2 * Math.PI * f * tt);
       }
     }
   }

@@ -320,14 +320,20 @@ export function speaker(ctx: AudioContext, lo = 180, hi = 5000, drive = 1.6) {
   const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = hi;
+  // A wave shaper clamps anything past ±1, which is a hard click: scale the
+  // input down into the curve so loud peaks saturate softly instead.
+  const HEADROOM = 4;
+  const pre = ctx.createGain();
+  pre.gain.value = 1 / HEADROOM;
   const ws = ctx.createWaveShaper();
-  const n = 1024;
+  const n = 4096;
   const curve = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const x = (i / (n - 1)) * 2 - 1;
+    const x = ((i / (n - 1)) * 2 - 1) * HEADROOM;
     curve[i] = Math.tanh(x * drive) / Math.tanh(drive);
   }
   ws.curve = curve;
-  hp.connect(ws).connect(lp);
+  ws.oversample = '2x';
+  hp.connect(pre).connect(ws).connect(lp);
   return { input: hp, output: lp };
 }

@@ -660,7 +660,7 @@ function useEngineVoices(lanes: { cars: CarState[] }[]) {
       voices.current.set(c, {
         update(x, z, v, fade, wet) {
           const t = ctx.currentTime;
-          setPos(pan, x, 0.5, z);
+          setPos(pan, x, 0.5, z, true);
           o.frequency.setTargetAtTime((scooter ? 70 : 34) + v * (scooter ? 14 : 6), t, 0.15);
           eg.gain.setTargetAtTime((0.035 + v * 0.004) * fade, t, 0.1);
           hg.gain.setTargetAtTime(v * (wet ? 0.014 : 0.005) * fade, t, 0.1);

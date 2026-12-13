@@ -129,15 +129,19 @@ class SoundEngine {
     const l = this.ctx?.listener;
     if (!l) return;
     if (l.positionX) {
-      l.positionX.value = px;
-      l.positionY.value = py;
-      l.positionZ.value = pz;
-      l.forwardX.value = fx;
-      l.forwardY.value = fy;
-      l.forwardZ.value = fz;
-      l.upX.value = ux;
-      l.upY.value = uy;
-      l.upZ.value = uz;
+      // Glide rather than jump: a step in position each frame is a step in every
+      // panner's gain, which clicks on nearby sources like the radio.
+      const t = this.ctx!.currentTime;
+      const go = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, GLIDE);
+      go(l.positionX, px);
+      go(l.positionY, py);
+      go(l.positionZ, pz);
+      go(l.forwardX, fx);
+      go(l.forwardY, fy);
+      go(l.forwardZ, fz);
+      go(l.upX, ux);
+      go(l.upY, uy);
+      go(l.upZ, uz);
     } else {
       // Firefox before the AudioParam listener.
       l.setPosition(px, py, pz);
@@ -182,8 +186,17 @@ class SoundEngine {
   }
 }
 
-export function setPos(p: PannerNode, x: number, y: number, z: number) {
-  if (p.positionX) {
+/** Seconds (time constant) for positions to glide to where they're set. */
+const GLIDE = 0.03;
+
+/** Places a panner; `glide` for one that moves every frame (a car), so it doesn't click. */
+export function setPos(p: PannerNode, x: number, y: number, z: number, glide = false) {
+  if (p.positionX && glide) {
+    const t = p.context.currentTime;
+    p.positionX.setTargetAtTime(x, t, GLIDE);
+    p.positionY.setTargetAtTime(y, t, GLIDE);
+    p.positionZ.setTargetAtTime(z, t, GLIDE);
+  } else if (p.positionX) {
     p.positionX.value = x;
     p.positionY.value = y;
     p.positionZ.value = z;

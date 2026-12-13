@@ -357,6 +357,9 @@ export const RECORD: Song = JAZZ;
 
 /* ------------------------------------------------------------- player */
 
+/** Seconds of music scheduled ahead of the clock. */
+const LOOKAHEAD = 0.4;
+
 /**
  * Plays a song into `out` with a short look-ahead scheduler. Stopping fades
  * its own gain out, so notes already scheduled die quietly.
@@ -384,7 +387,7 @@ export class Player {
     tone.connect(this.gain).connect(out);
     this.voices = new Voices(ctx, tone, noise, 60 / song.bpm / 4);
     this.next = ctx.currentTime + 0.1;
-    this.timer = window.setInterval(() => this.tick(), 30);
+    this.timer = window.setInterval(() => this.tick(), 50);
   }
 
   private tick() {
@@ -396,9 +399,13 @@ export class Player {
     // After a long pause (hidden tab), don't play the backlog.
     if (this.next < ctx.currentTime - 0.2) this.next = ctx.currentTime + 0.05;
     const dur = this.voices.step;
-    while (this.next < ctx.currentTime + 0.15) {
+    // Schedule well ahead: the 3D scene can hold up the main thread (loading a
+    // room's models), and a note started late jumps in mid-envelope as a pop.
+    while (this.next < ctx.currentTime + LOOKAHEAD) {
       const swing = this.stepN % 2 === 1 ? this.song.swing * dur : 0;
-      this.song.play(this.stepN % this.song.length, this.next + swing, this.voices);
+      const at = this.next + swing;
+      // Already late: drop the note rather than click it in.
+      if (at > ctx.currentTime + 0.01) this.song.play(this.stepN % this.song.length, at, this.voices);
       this.next += dur;
       this.stepN++;
     }
@@ -407,7 +414,10 @@ export class Player {
   stop() {
     clearInterval(this.timer);
     const t = this.ctx.currentTime;
-    this.gain.gain.cancelScheduledValues(t);
+    // Hold where it is (it may still be fading in), then fade from there.
+    const g0 = this.gain.gain;
+    if (g0.cancelAndHoldAtTime) g0.cancelAndHoldAtTime(t);
+    else g0.cancelScheduledValues(t);
     this.gain.gain.setTargetAtTime(0.0001, t, 0.05);
     const g = this.gain;
     window.setTimeout(() => g.disconnect(), 1500);

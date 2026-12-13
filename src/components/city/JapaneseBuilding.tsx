@@ -910,11 +910,14 @@ function LoftProps({ enabled, live }: { enabled: boolean; live: boolean }) {
       {/* The study cat, idling on the cushion, facing where the camera ends up (-1, 2.4) */}
       <StudyCat position={[0.4, y + 0.09, -0.55]} rotation={[0, -0.5, 0]} enabled={enabled} />
 
-      {/* Right wall: bookshelf, the record corner, the fridge */}
+      {/* Right wall: the bookshelf */}
       <Prop src="loft/bookshelf.glb" position={[wallX - 0.16, y, 0.225]} rotation={faceRoom} />
-      <RecordPlayer position={[wallX - 0.2, y, 1.5]} rotation={faceRoom} enabled={enabled} live={live} />
-      <Prop src="loft/mini_fridge.glb" position={[wallX - 0.25, y, 2.3]} rotation={faceRoom} />
-      <FridgeHum position={[wallX - 0.25, y + 0.4, 2.3]} live={live} />
+
+      {/* Back wall, under the stats board (where the camera ends up looking): the record
+          cabinet, and the fridge just clear of the board's left edge */}
+      <RecordPlayer position={[-1.05, y, -D + 0.18 + 0.2]} enabled={enabled} live={live} />
+      <Prop src="loft/mini_fridge.glb" position={[-2.4, y, -D + 0.18 + 0.25]} rotation={[0, 0.12, 0]} />
+      <FridgeHum position={[-2.4, y + 0.4, -D + 0.18 + 0.25]} live={live} />
 
       {/* Paper lantern from the ceiling over the table */}
       <SwitchLamp src="loft/lantern.glb" toy="lantern" position={[0.3, ROOF_Y, 0.4]} enabled={enabled} hit={[[0.56, 0.6, 0.56], [0, -0.575, 0]]} />
