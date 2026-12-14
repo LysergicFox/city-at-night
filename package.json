@@ -12,7 +12,8 @@
     "models:compress": "node tools/compress-models.mjs",
     "models:report": "node tools/model-report.mjs",
     "models:pack": "node tools/pack-kit.mjs",
-    "poster": "node tools/poster.mjs"
+    "poster": "node tools/poster.mjs",
+    "perf": "node tools/perf.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.10",

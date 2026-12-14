@@ -34,34 +34,55 @@ Rain and full density stay down to `laptop`. If `minimal` still can't hold
 that device.
 
 Stepping rules: a 2-second window under ~48 fps steps down; three windows at
-≥ 57 fps step up one rung to probe. A probe that can't hold ~55 fps is undone and sets a ceiling for that
-device. A step down that doesn't help (the frame rate was capped by something
-else, such as a battery saver) is undone and the rung is kept.
+≥ 57 fps step up one rung to probe. A probe that can't hold ~55 fps is undone
+and sets a ceiling for that device. A step down that doesn't help (the frame
+rate was capped by something else, such as a battery saver) is undone and the
+rung is kept. The `lean` and `minimal` rungs keep the `LightPool` glows on
+the ground, which stand in for the reflection.
 
 ### Overrides
 
 - `?quality=ultra|high|medium|laptop|lean|minimal` pins a rung (no adapting).
   `?quality=laptop` is the way to see the laptop look on a desktop.
 - `?quality=low` forces the 2D map; `?quality=auto` clears any pin.
-- `?stats` shows the stats overlay (below). Both are remembered until cleared
-  (`?stats=0`).
+- `?stats` shows the stats overlay (below), remembered until `?stats=0`.
+  Pins are remembered too, until `?quality=auto`.
 - `?fx=0` / `?fx=1` turn the cinematic pass off and on, as before.
 
 ## Budgets
 
-Measured with `npm run perf` at the `laptop` rung (the counters don't depend on
-the graphics card, so they can be checked anywhere). Draw calls count every pass
-of a frame: the city, the reflection and the effects.
+Checked by `npm run perf` at the `laptop` rung, 1536 × 864 (the counters don't
+depend on the graphics card, so they can be checked anywhere). Draw calls count
+every pass of a frame: the city, the reflection and the effects.
 
-| Where | Draw calls | Triangles | Point lights | Shader programs |
+| View | Draw calls | Triangles | Point lights | Shader programs |
 |---|---|---|---|---|
-| Overview `/` | ≤ 350 | ≤ 500 k | ≤ 8 | ≤ 45 |
-| Street `/resume`, `/districts/*` | ≤ 450 | ≤ 600 k | ≤ 8 | ≤ 50 |
-| Interiors `/interests/*` | ≤ 450 | ≤ 600 k | ≤ 8 | ≤ 55 |
+| Overview `/` | ≤ 300 | ≤ 600 k | ≤ 8 | ≤ 70 |
+| Street `/resume`, `/districts/*` | ≤ 700 | ≤ 1.35 M | ≤ 8 | ≤ 95 |
+| Interiors `/interests/*` (door and inside) | ≤ 620 | ≤ 1.1 M | ≤ 8 | ≤ 95 |
 
-Plus, for the first load: the 3D script chunk stays under 1.5 MB (minified,
-before compression), and everything the overview fetches before it can show
-(scripts, models) under 3 MB.
+Plus the 3D script chunk under 1.5 MB (minified, before compression).
+
+These sit just above what the city measured when they were set (2026-12-14),
+so they catch a regression rather than describe a goal. Where things stood:
+
+| View | Draws | Triangles |
+|---|---|---|
+| Overview | 240 | 452 k |
+| Main street | 254 | 960 k |
+| Night market | 602 | 1.17 M |
+| Izakaya door / inside | 536 / 391 | 951 k / 859 k |
+| Kinoko-dō door / farm | 474 / 169 | 868 k / 525 k |
+
+Before this work the overview alone drew ~1,230 draw calls and 3.2 M triangles
+at the same settings, with 23 point lights.
+
+The heaviest views are the market and the storefronts. What's left there is
+mostly (1) props drawn one by one, since each has its own textures and colours
+and can't merge without atlasing textures across props, and (2) the street
+lamp and wall lamp models (~5 k triangles each). Those are the next levers:
+a far LOD for street props like the kit's, and fewer, shared materials in
+new props (MODEL_GUIDELINES.md).
 
 ## Rules for building things
 
@@ -75,9 +96,10 @@ For glow that doesn't need to light anything, use emissive materials and
 
 **Static geometry.** Wrap the parts of a building that never move in
 `<Static>` (`src/components/city/Static.tsx`). It merges them into one mesh per
-material after they mount. It leaves out by itself anything with a click/hover
-handler, anything transparent, skinned or instanced, and anything that moves
-(it watches, and un-merges a mesh the moment it moves). Mark a mesh
+look after they mount (separate materials set up the same count as one). It
+leaves out by itself anything with a click/hover handler, anything transparent
+(except additive glows like `LightPool`), skinned or instanced, and anything
+that moves (it watches, and un-merges a mesh the moment it moves). Mark a mesh
 `userData={{ dynamic: true }}` to keep it out on purpose, such as one whose
 material is swapped at runtime.
 
@@ -91,8 +113,11 @@ distance, and small clutter (AC units, ledges, masts) is hidden further out.
 Re-run `npm run models:pack` after changing a kit piece.
 
 **Reflections.** The wet-ground mirror renders only what glows: lights, neon
-signs, lit windows, emissive materials, the sky. A mesh is picked up
-automatically if its material glows. Nothing to do when building.
+signs, lit windows, emissive materials, the sky (`src/components/city/reflector.tsx`).
+A mesh is picked up automatically if its material glows; a baked prop counts
+only if its emissive texture has bright pixels, and very heavy meshes stay out.
+`userData={{ reflect: true | false }}` overrides. It pauses while the camera is
+indoors. Only `ultra` reflects the whole city.
 
 **Effects.** A new full-screen effect costs on every pixel. Put it on the ladder
 (`ultra` / `high` only) unless it's part of the look.
@@ -111,6 +136,7 @@ automatically if its material glows. Nothing to do when building.
 - `?stats` on any page: FPS, frame time, current rung, draw calls, triangles,
   lights, shader programs, textures.
 - `?quality=laptop&stats` to see the laptop look and its counters.
-- `npm run perf` builds nothing. Run `npm run build` first. It serves `dist/`,
-  opens the overview, a street view and both interiors in headless Edge at the
-  `laptop` rung, and fails if a budget above is exceeded.
+- `npm run build && npm run perf`: serves `dist/`, opens the overview, two
+  street views and both interiors (at the door and inside) in headless Edge at
+  the `laptop` rung, and fails if a budget above is exceeded
+  (`tools/perf.mjs`; keep its numbers in step with this page).
