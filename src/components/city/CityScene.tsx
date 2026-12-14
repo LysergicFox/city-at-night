@@ -147,7 +147,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
         <Ground reflection={q.reflection} resolution={q.reflectionRes} paused={inside} layout={layout} wet={fx} />
         {fx && q.rain && <Rain target={lookTarget} inside={inside} high={high} />}
         <DenseCity layout={layout} count={count} high={high} />
-        <BuildingKit layout={layout} count={count} high={high} />
+        <BuildingKit layout={layout} count={count} high={high} lod={q.lod} />
         <Street layout={layout} count={count} high={high} detail={detail} wet={fx} />
         {layout.blocks.map((b) => {
           if (b.id === 'interest-japanese') {

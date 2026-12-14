@@ -31,4 +31,7 @@ if (r.status !== 0) process.exit(r.status ?? 1);
 // Compress what was just exported (tools/compress-models.mjs skips anything already done).
 const set = args.find((a) => !a.startsWith('--'));
 const c = spawnSync(process.execPath, [join(here, '..', 'compress-models.mjs'), join(here, '..', '..', 'public', 'models', set)], { stdio: 'inherit' });
-process.exit(c.status ?? 1);
+if (c.status !== 0 || set !== 'kit') process.exit(c.status ?? 1);
+// The city loads the kit as one packed file with far LODs (tools/pack-kit.mjs).
+const p = spawnSync(process.execPath, [join(here, '..', 'pack-kit.mjs')], { stdio: 'inherit' });
+process.exit(p.status ?? 1);

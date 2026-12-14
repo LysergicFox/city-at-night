@@ -1,5 +1,5 @@
 import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Block, CityLayout } from '../../data/layout';
@@ -223,20 +223,55 @@ function toFloat(g: THREE.BufferGeometry) {
   return g;
 }
 
-/** A kit model's meshes with their node transforms baked into the geometry. */
-function useKitParts(name: KitName, dim: boolean) {
-  const gltf = useGLTF(url(`models/kit/${name}.glb`));
+const PACK = 'models/kit.pack.glb';
+
+/**
+ * How far (world units, × the rung's `lod`) each piece swaps to its simplified
+ * far copy, and past where it's left out altogether (small clutter that would
+ * be a pixel or two). Measured from the camera to each copy.
+ */
+const RANGES: Record<KitName, { far: number; cull: number }> = {
+  storefront_shop: { far: 30, cull: Infinity },
+  storefront_shutter: { far: 30, cull: Infinity },
+  entrance: { far: 30, cull: Infinity },
+  balcony: { far: 30, cull: 130 },
+  ac_unit: { far: 12, cull: 45 },
+  fire_escape: { far: 30, cull: 130 },
+  ledge: { far: 18, cull: 90 },
+  parapet: { far: 25, cull: Infinity },
+  roof_stairhouse: { far: 40, cull: Infinity },
+  water_tank: { far: 40, cull: Infinity },
+  roof_hvac: { far: 40, cull: Infinity },
+  antenna_mast: { far: 40, cull: 160 },
+  billboard_frame: { far: 30, cull: Infinity },
+  blade_sign_frame: { far: 30, cull: Infinity },
+};
+
+type Part = { geometry: THREE.BufferGeometry; material: THREE.Material };
+
+/**
+ * A kit piece's meshes (near, or its `__far` copy) from the packed kit file
+ * (tools/pack-kit.mjs), node transforms baked into the geometry.
+ */
+function useKitParts(name: KitName, dim: boolean, far: boolean): Part[] {
+  const gltf = useGLTF(url(PACK));
   return useMemo(() => {
     gltf.scene.updateMatrixWorld(true);
-    const parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
-    gltf.scene.traverse((o) => {
+    const node = gltf.scene.getObjectByName(far ? `${name}__far` : name);
+    const parts: Part[] = [];
+    node?.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const geometry = toFloat(mesh.geometry.clone()).applyMatrix4(mesh.matrixWorld);
       const dimmed = (m: THREE.Material) => {
         if (!dim) return m;
+        const key = `dim:${m.uuid}`;
+        // Near and far share one dimmed copy.
+        const cached = dimCache.get(key);
+        if (cached) return cached;
         const c = (m as THREE.MeshStandardMaterial).clone();
         c.emissiveIntensity *= 0.08;
+        dimCache.set(key, c);
         return c;
       };
       const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map(dimmed);
@@ -249,26 +284,80 @@ function useKitParts(name: KitName, dim: boolean) {
       }
     });
     return parts;
-  }, [gltf.scene, dim]);
+  }, [gltf.scene, name, dim, far]);
 }
+const dimCache = new Map<string, THREE.Material>();
 
-function KitInstances({ name, matrices }: { name: Variant; matrices: THREE.Matrix4[] }) {
-  const parts = useKitParts(modelOf(name), name.endsWith('_dim'));
-  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
+const _cam = new THREE.Vector3();
+const _p = new THREE.Vector3();
+
+/**
+ * Every copy of one kit piece: a near and a far InstancedMesh per material.
+ * Every quarter second (when the camera has moved) the copies are sorted by
+ * distance into near, far or left out.
+ */
+function KitInstances({ name, matrices, lod }: { name: Variant; matrices: THREE.Matrix4[]; lod: number }) {
+  const model = modelOf(name);
+  const dim = name.endsWith('_dim');
+  const near = useKitParts(model, dim, false);
+  const far = useKitParts(model, dim, true);
+  const nearRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const farRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const positions = useMemo(() => matrices.map((m) => new THREE.Vector3().setFromMatrixPosition(m)), [matrices]);
+  const st = useRef({ timer: 0, at: new THREE.Vector3(Infinity, 0, 0), lod: 0 });
+  const camera = useThree((s) => s.camera);
+
+  // All copies in both, once, so the bounding spheres cover every copy.
   useLayoutEffect(() => {
-    for (const mesh of refs.current) {
+    for (const mesh of [...nearRefs.current, ...farRefs.current]) {
       if (!mesh) continue;
       matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
       mesh.count = matrices.length;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
-  }, [parts, matrices]);
+    st.current.at.set(Infinity, 0, 0); // re-sort next frame
+  }, [near, far, matrices]);
+
+  useFrame((_, dt) => {
+    const s = st.current;
+    s.timer -= dt;
+    if (s.timer > 0) return;
+    s.timer = 0.25;
+    camera.getWorldPosition(_cam);
+    if (_cam.distanceToSquared(s.at) < 0.25 && s.lod === lod) return;
+    s.at.copy(_cam);
+    s.lod = lod;
+    const r = RANGES[model];
+    const farAt = r.far * lod;
+    const cullAt = r.cull * lod;
+    let n = 0;
+    let f = 0;
+    for (let i = 0; i < positions.length; i++) {
+      const d = _p.copy(positions[i]).distanceTo(_cam);
+      if (d > cullAt) continue;
+      const into = d > farAt ? farRefs.current : nearRefs.current;
+      const k = d > farAt ? f++ : n++;
+      for (const mesh of into) mesh?.setMatrixAt(k, matrices[i]);
+    }
+    for (const mesh of nearRefs.current) if (mesh) {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const mesh of farRefs.current) if (mesh) {
+      mesh.count = f;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  });
+
   if (!matrices.length) return null;
   return (
     <>
-      {parts.map((p, i) => (
-        <instancedMesh key={i} ref={(m) => void (refs.current[i] = m)} args={[p.geometry, p.material, matrices.length]} />
+      {near.map((p, i) => (
+        <instancedMesh key={`n${i}`} ref={(m) => void (nearRefs.current[i] = m)} args={[p.geometry, p.material, matrices.length]} />
+      ))}
+      {far.map((p, i) => (
+        <instancedMesh key={`f${i}`} ref={(m) => void (farRefs.current[i] = m)} args={[p.geometry, p.material, matrices.length]} />
       ))}
     </>
   );
@@ -307,13 +396,13 @@ function Beacons({ points }: { points: THREE.Vector3[] }) {
   );
 }
 
-export function BuildingKit({ layout, count, high }: { layout: CityLayout; count: number; high: boolean }) {
+export function BuildingKit({ layout, count, high, lod }: { layout: CityLayout; count: number; high: boolean; lod: number }) {
   const plan = useMemo(() => planKit(layout, count, high), [layout, count, high]);
   return (
     <group>
       {VARIANTS.map((n) => (
         <Suspense key={n} fallback={null}>
-          <KitInstances name={n} matrices={plan[n]} />
+          <KitInstances name={n} matrices={plan[n]} lod={lod} />
         </Suspense>
       ))}
       <Beacons points={plan.beacons} />

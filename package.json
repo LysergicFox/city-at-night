@@ -10,7 +10,8 @@
     "astro": "astro",
     "models": "node tools/blender/run.mjs",
     "models:compress": "node tools/compress-models.mjs",
-    "models:report": "node tools/model-report.mjs"
+    "models:report": "node tools/model-report.mjs",
+    "models:pack": "node tools/pack-kit.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.10",

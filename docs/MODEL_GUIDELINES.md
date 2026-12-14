@@ -5,6 +5,10 @@ light to download and light on the graphics card. Written for whoever builds the
 next building (mostly Claude, from the Blender scripts in `tools/blender/`). Read
 this before designing a new set, and check new models against it before committing.
 
+For the scene as a whole (draw calls, lights, triangles per view, the quality ladder),
+see [PERFORMANCE.md](PERFORMANCE.md). Kit pieces also go into the packed kit file:
+`npm run models -- kit` re-packs it, or run `npm run models:pack`.
+
 The art direction itself (cyberpunk, lived-in, Japanese future objects) is decided
 elsewhere and isn't repeated here.
 

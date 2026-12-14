@@ -22,6 +22,8 @@ export const REFLECT_LAYER = 5;
 
 /** Instanced meshes heavier than this per copy stay out of the neon pass (the building kit's bodies). */
 const MAX_INSTANCE_TRIS = 300;
+/** Single meshes heavier than this stay out too (a street lamp's whole pole, for its little bulb). */
+const MAX_MESH_TRIS = 2500;
 
 extend({ MeshReflectorMaterialImpl });
 
@@ -93,7 +95,8 @@ export function tagGlow(scene: THREE.Object3D) {
     else {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       want = mats.some((m) => m && !(m as THREE.ShaderMaterial).isShaderMaterial && glows(m));
-      if (want && (mesh as THREE.InstancedMesh).isInstancedMesh && tris(mesh.geometry) > MAX_INSTANCE_TRIS) want = false;
+      const limit = (mesh as THREE.InstancedMesh).isInstancedMesh ? MAX_INSTANCE_TRIS : MAX_MESH_TRIS;
+      if (want && tris(mesh.geometry) > limit) want = false;
       if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) want = false;
     }
     if (want) mesh.layers.enable(REFLECT_LAYER);
