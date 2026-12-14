@@ -1,6 +1,6 @@
+import { createPortal } from 'react-dom';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { MeshReflectorMaterial } from '@react-three/drei';
 import {
   Bloom,
   ChromaticAberration,
@@ -33,6 +33,9 @@ import { makePuddlesReflect, PUDDLE_TILE, puddleTextures, Rain } from './weather
 import { SoundScape } from './SoundScape';
 import { Popups } from './toys';
 import { StatsOverlay, StatsProbe } from './Stats';
+import { BudgetLight, LightBudget } from './lights';
+import { ReflectorMaterial } from './reflector';
+import { Ladder } from './Ladder';
 
 /**
  * The 3D city (docs/DESIGN.md §2–§4): procedural buildings, neon signs, one
@@ -76,6 +79,8 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
   // Full density: all the background buildings, street dressing and rain.
   const high = q.density === 'full';
   const count = high ? 220 : 110;
+  // Slow even on the bottom rung: offer the 2D map.
+  const [slow, setSlow] = useState(false);
   // Must run before any material compiles (it patches shared shader chunks).
   useMemo(() => fx && patchHeightFog(), [fx]);
   const fxState = useMemo(() => ({ on: fx, high: q.dof }), [fx, q.dof]);
@@ -123,6 +128,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
       >
         <FxContext.Provider value={fxState}>
         <StatsProbe rung={quality.pinned ? `${rung} (pinned)` : rung} />
+        <Ladder rung={rung} setRung={setRung} pinned={!!quality.pinned} ceiling={quality.ceiling} gpu={quality.gpu} onSlow={() => setSlow(true)} />
         <color attach="background" args={[NIGHT.getHex()]} />
         {fx ? (
           <fogExp2 attach="fog" args={[HAZE.getHex(), 0.0075]} />
@@ -130,10 +136,11 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
           <fog attach="fog" args={[NIGHT.getHex(), 40, 160]} />
         )}
         {fx && <NeonEnvironment />}
+        <LightBudget count={q.lights}>
         <ambientLight intensity={0.15} />
         <hemisphereLight args={['#6b4cff', '#0a0614', 0.35]} />
         {layout.districts.map((d) => (
-          <pointLight key={d.slug} position={[d.x, 10, d.z]} color={d.neon} intensity={60} distance={30} />
+          <BudgetLight key={d.slug} position={[d.x, 10, d.z]} color={d.neon} intensity={60} distance={30} />
         ))}
 
         <Ground reflection={q.reflection} resolution={q.reflectionRes} layout={layout} wet={fx} />
@@ -179,6 +186,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
         <SoundScape layout={layout} wet={fx} />
         <Popups />
         <FocusFollow dof={dof} target={lookTarget} />
+        </LightBudget>
 
         {/* Effects that aren't enabled render as empty fragments (the composer needs elements). */}
         <EffectComposer multisampling={q.msaa}>
@@ -208,7 +216,25 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
       </Canvas>
       <div ref={labelLayer} className="city-labels" />
       {stats && <StatsOverlay />}
+      {slow && <SlowOffer onMap={onChooseMap} onKeep={() => setSlow(false)} />}
     </div>
+  );
+}
+
+/** Shown when even the bottom rung can't keep up: one tap to the 2D map. */
+function SlowOffer({ onMap, onKeep }: { onMap: () => void; onKeep: () => void }) {
+  // Portalled to <body>: the stage sits under the page content.
+  return createPortal(
+    <div className="slow-offer" role="status">
+      <span>The city is running slowly on this device.</span>
+      <button type="button" onClick={onMap}>
+        Switch to the 2D map
+      </button>
+      <button type="button" className="quiet" onClick={onKeep}>
+        Keep 3D
+      </button>
+    </div>,
+    document.body,
   );
 }
 
@@ -406,8 +432,9 @@ function Ground({
     <group>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01} geometry={geometry}>
         {reflection !== 'off' ? (
-          <MeshReflectorMaterial
+          <ReflectorMaterial
             key={wet ? 'wet' : 'dry'}
+            mode={reflection}
             ref={reflector as React.Ref<any>}
             mirror={0.6}
             blur={[300, 80]}

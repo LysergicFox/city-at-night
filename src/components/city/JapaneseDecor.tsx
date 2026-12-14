@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { BudgetLight } from './lights';
 import { JA_SERIF, mulberry32, textTexture } from './textures';
 import { FxOnly, LightPool } from './fx';
 
@@ -202,7 +203,7 @@ export function CherryTree({ position, seed = 3 }: { position: V3; seed?: number
         <icosahedronGeometry args={[1, 1]} />
         <meshStandardMaterial roughness={0.9} emissive="#ff5fa8" emissiveIntensity={0.35} />
       </instancedMesh>
-      <pointLight position={[0, 1.2, 0.6]} color="#ff7ab8" intensity={5} distance={6} decay={2} />
+      <BudgetLight position={[0, 1.2, 0.6]} color="#ff7ab8" intensity={5} distance={6} decay={2} />
       <Petals height={3.6} radius={1.8} />
       <FxOnly>
         <LightPool position={[0, 0.02, 0]} size={4.5} color="#ff7ab8" opacity={0.35} />

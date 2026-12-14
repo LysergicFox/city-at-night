@@ -48,7 +48,10 @@ export function patchHeightFog() {
 #ifdef USE_FOG
   vFogDepth = - mvPosition.z;
   #ifdef FOG_EXP2
-    vFogHeight = ( inverse( viewMatrix ) * mvPosition ).y;
+    // World height of the vertex: the view matrix is a rotation R and a
+    // translation t, so world = Rᵀ(view - t), and its y is column 1 of the
+    // view matrix dotted with (view - t). Cheaper than inverse() per vertex.
+    vFogHeight = dot( viewMatrix[ 1 ].xyz, mvPosition.xyz - viewMatrix[ 3 ].xyz );
   #endif
 #endif
 `;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
+import { BudgetLight } from './lights';
 import type { Block } from '../../data/layout';
 import { kanjiOfDay, menuWords, type JapaneseBuildingData } from '../../data/japanese/pick';
 import { url } from '../../lib/url';
@@ -183,8 +184,8 @@ function Shell({ mats }: { mats: Mats }) {
       <Box min={[-2, 5.42, D - 0.12]} max={[2, 5.48, D - 0.06]} material={mats.trim} />
 
       {/* Lights: warm izakaya downstairs, softer lamp light upstairs */}
-      <pointLight position={[0.8, 3.0, -0.5]} color="#ffb36b" intensity={18} distance={11} decay={2} />
-      <pointLight position={[LANTERN[0], LOFT_Y + 2.2, LANTERN[1]]} color="#ffd9a0" intensity={lantern ? 14 : 2} distance={9} decay={2} />
+      <BudgetLight position={[0.8, 3.0, -0.5]} color="#ffb36b" intensity={18} distance={11} decay={2} />
+      <BudgetLight position={[LANTERN[0], LOFT_Y + 2.2, LANTERN[1]]} color="#ffd9a0" intensity={lantern ? 14 : 2} distance={9} decay={2} />
     </group>
   );
 }
@@ -366,9 +367,9 @@ function Izakaya({ data, mats, detail, inside, live }: { data: JapaneseBuildingD
       <NeonCloud position={[2.55, 2.95, -3.76]} scale={0.38} color={VIOLET} />
       {/* Kumiko lattice with lanterns glowing behind it, on the left wall behind the counter */}
       <KumikoWall position={[-W + 0.2, 1.75, -2.8]} rotation={[0, Math.PI / 2, 0]} width={2.3} height={3.1} />
-      <pointLight position={[-1.6, 2.6, -2.4]} color={PINK} intensity={7} distance={6} decay={2} />
+      <BudgetLight position={[-1.6, 2.6, -2.4]} color={PINK} intensity={7} distance={6} decay={2} />
       {/* Cyan spill from the counter's light channels onto the stools */}
-      <pointLight position={[0.9, 0.6, -1.2]} color="#46e8ff" intensity={2.5} distance={3.5} decay={2} />
+      <BudgetLight position={[0.9, 0.6, -1.2]} color="#46e8ff" intensity={2.5} distance={3.5} decay={2} />
       <FxOnly>
         <LightBeam position={[0.3, LOFT_Y - 0.2, -1.95]} length={2.3} radius={0.8} color="#ffb36b" opacity={0.2} />
         <LightBeam position={[1.8, LOFT_Y - 0.2, -1.95]} length={2.3} radius={0.8} color="#ffb36b" opacity={0.2} />
@@ -783,7 +784,7 @@ function Loft({ data, mats, detail, inside, live }: { data: JapaneseBuildingData
       </group>
 
       {/* Desk lamp glow (the desk and lamp are models, below) */}
-      <pointLight position={[1.1, y + 1.05, -3.35]} color="#ffcf8a" intensity={deskLamp ? 3 : 0} distance={3} decay={2} />
+      <BudgetLight position={[1.1, y + 1.05, -3.35]} color="#ffcf8a" intensity={deskLamp ? 3 : 0} distance={3} decay={2} />
       <FxOnly>
         {deskLamp && <LightBeam position={[1.08, y + 1.08, -3.4]} length={0.32} radius={0.32} color="#ffcf8a" opacity={0.3} />}
         {deskLamp && <LightPool position={[1.25, y + 0.745, -3.35]} size={1.2} color="#ffcf8a" opacity={0.35} />}

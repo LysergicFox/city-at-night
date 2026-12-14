@@ -34,7 +34,7 @@ Rain and full density stay down to `laptop`. If `minimal` still can't hold
 that device.
 
 Stepping rules: a 2-second window under ~48 fps steps down; three windows at
-≥ 57 fps step up one rung to probe. A probe that fails sets a ceiling for that
+≥ 57 fps step up one rung to probe. A probe that can't hold ~55 fps is undone and sets a ceiling for that
 device. A step down that doesn't help (the frame rate was capped by something
 else, such as a battery saver) is undone and the rung is kept.
 

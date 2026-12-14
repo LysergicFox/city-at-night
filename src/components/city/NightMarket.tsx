@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { BudgetLight } from './lights';
 import type { Block, CityLayout } from '../../data/layout';
 import { JA_SANS, textTexture } from './textures';
 import { FxOnly, LightPool } from './fx';
@@ -142,7 +143,7 @@ function Stall({ block: b, closedText }: { block: Block; closedText: string }) {
 function FoodCart({ position, detail }: { position: [number, number, number]; detail: boolean }) {
   const light = (
     <>
-      <pointLight position={[0, 1.5, 0.8]} color={WARM} intensity={6} distance={5} decay={2} />
+      <BudgetLight position={[0, 1.5, 0.8]} color={WARM} intensity={6} distance={5} decay={2} />
       <FxOnly>
         <LightPool position={[0, 0.02, 0.7]} size={3.4} color={WARM} opacity={0.45} />
       </FxOnly>

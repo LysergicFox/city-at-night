@@ -6,6 +6,7 @@ import type { Block, CityLayout } from '../../data/layout';
 import { url } from '../../lib/url';
 import { CROSS_HALF, crossStreetX, cityFillers, type Filler } from './density';
 import { FxOnly, LightPool } from './fx';
+import { useBudgetSpots } from './lights';
 import { Prop } from './Prop';
 import { setPos, sound } from '../../lib/sound/engine';
 import { honk, playAt, vend } from '../../lib/sound/sfx';
@@ -297,63 +298,12 @@ function planStreet(layout: CityLayout, kept: Filler[], high: boolean): Plan {
   return plan;
 }
 
-/* ================================================================ light rig */
+/* ================================================================ lights */
 
-const _v = new THREE.Vector3();
-const _f = new THREE.Vector3();
-
-/**
- * A fixed handful of real point lights (a fixed count, so shaders never
- * recompile) that move to the lamps nearest where the camera is looking.
- * A light fades in after each move rather than popping.
- */
-function LightRig({ spots, count }: { spots: Spot[]; count: number }) {
-  const lights = useRef<(THREE.PointLight | null)[]>([]);
-  const assigned = useRef<(Spot | null)[]>(Array(count).fill(null));
-  const timer = useRef(0);
-  const { camera } = useThree();
-  useFrame((_, dt) => {
-    timer.current -= dt;
-    if (timer.current <= 0) {
-      timer.current = 0.3;
-      camera.getWorldDirection(_f);
-      _v.copy(camera.position).addScaledVector(_f, 6);
-      const near = [...spots]
-        .map((s) => ({ s, d: Math.hypot(s.p[0] - _v.x, (s.p[1] - _v.y) * 0.5, s.p[2] - _v.z) }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, count)
-        .map((n) => n.s);
-      // Keep lights on spots that are still wanted; move only the others.
-      const slots = assigned.current;
-      const free = slots.map((s, i) => (s && near.includes(s) ? -1 : i)).filter((i) => i >= 0);
-      for (const s of near) {
-        if (slots.includes(s)) continue;
-        const i = free.shift();
-        if (i === undefined) break;
-        slots[i] = s;
-        const l = lights.current[i];
-        if (l) {
-          l.position.set(...s.p);
-          l.color.set(s.color);
-          l.distance = s.distance;
-          l.intensity = 0;
-        }
-      }
-    }
-    lights.current.forEach((l, i) => {
-      const s = assigned.current[i];
-      if (!l) return;
-      const target = s ? s.intensity : 0;
-      l.intensity += (target - l.intensity) * Math.min(1, dt * 3);
-    });
-  });
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <pointLight key={i} ref={(l) => void (lights.current[i] = l)} intensity={0} decay={2} distance={10} />
-      ))}
-    </>
-  );
+/** The lamps' and windows' lights compete for the scene's light budget (lights.tsx). */
+function StreetLights({ spots }: { spots: Spot[] }) {
+  useBudgetSpots(spots);
+  return null;
 }
 
 /* ================================================================ fading models */
@@ -812,7 +762,7 @@ export function Street({
     <group>
       <CrossStreetRoad cx={cx} wet={wet} />
       <Cables spans={plan.cables} />
-      <LightRig spots={plan.spots} count={high ? 8 : 4} />
+      <StreetLights spots={plan.spots} />
       <FxOnly>
         {plan.pools.map((p, i) => (
           <LightPool key={i} position={p.p} size={p.size} scale={p.scale} color={p.color} opacity={p.opacity} rotation={p.rotation} />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { BudgetLight } from './lights';
 import type { Block } from '../../data/layout';
 import {
   EVIDENCE,
@@ -443,8 +444,8 @@ function Apothecary({ data, mats, detail, inside, live }: { data: MushroomData; 
       ))}
       <GlowCaps position={[-W + IN + 0.25, 0, 1.4]} count={6} />
       <GlowCaps position={[0.75, 0.97, -D + IN + 0.25]} count={4} color={VIOLET} seed={7} scale={0.7} />
-      <pointLight position={[0, 2.9, 0.4]} color="#ffb36b" intensity={live ? 22 : 0} distance={11} decay={2} />
-      <pointLight position={[-1.6, 2.2, -1.8]} color={TEAL} intensity={live ? 5 : 0} distance={5} decay={2} />
+      <BudgetLight position={[0, 2.9, 0.4]} color="#ffb36b" intensity={live ? 22 : 0} distance={11} decay={2} />
+      <BudgetLight position={[-1.6, 2.2, -1.8]} color={TEAL} intensity={live ? 5 : 0} distance={5} decay={2} />
       <FxOnly>
         <LightPool position={[CAB[0], 0.015, -2.9]} size={2} scale={[1.4, 0.6]} color={TEAL} opacity={0.35} />
         <LightPool position={[-2.5, 0.015, -0.6]} size={2} scale={[0.8, 1.3]} color={VIOLET} opacity={0.35} />
@@ -1145,8 +1146,8 @@ function Farm({ data, mats, detail, inside }: { data: MushroomData; mats: Mats; 
       {[-1.8, 1.9].map((x) => (
         <Box key={x} min={[x - 0.03, -SLAB - 0.06, -3.2]} max={[x + 0.03, -SLAB - 0.02, 3.2]} material={mats.led} />
       ))}
-      <pointLight position={[-1.6, -1.0, -0.4]} color="#9ff8e8" intensity={inside ? 9 : 0} distance={7} decay={2} />
-      <pointLight position={[1.8, -1.2, 2.1]} color="#ffc8f0" intensity={inside ? 8 : 0} distance={6} decay={2} />
+      <BudgetLight position={[-1.6, -1.0, -0.4]} color="#9ff8e8" intensity={inside ? 9 : 0} distance={7} decay={2} />
+      <BudgetLight position={[1.8, -1.2, 2.1]} color="#ffc8f0" intensity={inside ? 8 : 0} distance={6} decay={2} />
       <FxOnly>
         <LightPool position={[-2.2, FARM_Y + 0.015, 0]} size={2} scale={[1.2, 3.4]} color={TEAL} opacity={0.3} />
         <LightPool position={[2.4, FARM_Y + 0.015, 2.1]} size={2} scale={[1, 1.6]} color="#ff8ad8" opacity={0.3} />

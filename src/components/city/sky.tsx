@@ -151,7 +151,7 @@ export function Sky({ time }: { time: SkyTime }) {
   return (
     // Drawn after the opaque scene: at the far plane it then only shades
     // pixels nothing else covered (depth test rejects the rest early).
-    <mesh ref={mesh} material={material} renderOrder={1000} frustumCulled={false}>
+    <mesh ref={mesh} material={material} renderOrder={1000} frustumCulled={false} userData={{ reflect: true }}>
       {/* Inside the camera's far plane (500); the shader pins it to the far plane anyway. */}
       <sphereGeometry args={[400, 48, 24]} />
     </mesh>

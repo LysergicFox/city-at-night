@@ -174,3 +174,37 @@ html[data-quality='3d'] .panel {
     transition: none !important;
   }
 }
+
+/* The 3D city's offer of the 2D map when even its lowest quality is too slow. */
+.slow-offer {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.6rem 0.9rem;
+  background: #0c0a18f0;
+  border: 1px solid #ffffff2a;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+.slow-offer button {
+  font: inherit;
+  color: #05040b;
+  background: #ffc857;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+.slow-offer button.quiet {
+  color: inherit;
+  background: transparent;
+  border: 1px solid #ffffff33;
+}

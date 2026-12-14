@@ -120,7 +120,7 @@ export function StatsOverlay() {
       style={{
         position: 'fixed',
         left: 8,
-        bottom: 8,
+        top: 72,
         zIndex: 60,
         padding: '6px 9px',
         font: '11px/1.45 ui-monospace, Consolas, monospace',
