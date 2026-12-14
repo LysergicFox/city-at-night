@@ -133,13 +133,11 @@ Progressive enhancement, all three layers rendered from **one content source**:
 2. **2D illustrated city map** — static SVG/image with clickable labeled blocks and the same detail panels. For low-power devices, no WebGL, or `prefers-reduced-motion`.
 3. **Full 3D city** — loaded on top only for capable devices.
 
-**Tiered quality:**
-
-| Tier | Who | Gets |
-|---|---|---|
-| High | Desktop / strong GPUs | Everything: reflections, rain, full bloom |
-| Medium | Capable phones/tablets | 3D with reduced effects (no reflections, light rain, cheaper bloom) |
-| Low | Weak devices, no WebGL, reduced motion, save-data | 2D map + HTML |
+**Quality:** weak devices, no WebGL2, reduced motion and save-data get the 2D
+map + HTML. Everyone else gets the 3D city on a rung of an adaptive quality
+ladder (`ultra` → `minimal`) that measures frame times and steps up or down;
+see [PERFORMANCE.md](PERFORMANCE.md) for the rungs, budgets and overrides
+(`?quality=…`, `?stats`).
 
 ## 9. Routing
 

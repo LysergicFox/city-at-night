@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { MeshReflectorMaterial, PerformanceMonitor } from '@react-three/drei';
+import { MeshReflectorMaterial } from '@react-three/drei';
 import {
   Bloom,
   ChromaticAberration,
@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { focusFor, type Block, type CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { MushroomData } from '../../data/mushrooms/pick';
-import type { QualityTier } from '../../lib/quality';
+import { SETTINGS, type Quality, type Rung } from '../../lib/quality';
 import { hash, windowTexture } from './textures';
 import { DenseCity, grimeShader } from './density';
 import { BuildingKit } from './buildingKit';
@@ -32,6 +32,7 @@ import { FxContext, Grade, LightPool, NeonEnvironment, patchHeightFog } from './
 import { makePuddlesReflect, PUDDLE_TILE, puddleTextures, Rain } from './weather';
 import { SoundScape } from './SoundScape';
 import { Popups } from './toys';
+import { StatsOverlay, StatsProbe } from './Stats';
 
 /**
  * The 3D city (docs/DESIGN.md §2–§4): procedural buildings, neon signs, one
@@ -45,9 +46,13 @@ interface Props {
   japanese: JapaneseBuildingData;
   mushrooms: MushroomData;
   route: string;
-  tier: Exclude<QualityTier, 'low'>;
+  quality: Quality;
   /** Cinematic pass (default on; ?fx=0 turns it off, src/lib/fx.ts). */
   fx: boolean;
+  /** Show the ?stats overlay. */
+  stats: boolean;
+  /** The visitor took the slow-device offer of the 2D map. */
+  onChooseMap: () => void;
 }
 
 const DUSK = new THREE.Color('#3a1f4d');
@@ -64,20 +69,23 @@ const INTERIORS: Record<string, { blockId: string; path: typeof JAPANESE_PATH; s
   'interests/mushrooms': { blockId: 'interest-mushrooms', path: KINOKO_PATH, sections: KINOKO_SECTIONS },
 };
 
-export default function CityScene({ layout, japanese, mushrooms, route, tier, fx }: Props) {
-  const high = tier === 'high';
+export default function CityScene({ layout, japanese, mushrooms, route, quality, fx, stats, onChooseMap }: Props) {
+  // The quality ladder's current rung (docs/PERFORMANCE.md).
+  const [rung, setRung] = useState<Rung>(quality.start);
+  const q = SETTINGS[rung];
+  // Full density: all the background buildings, street dressing and rain.
+  const high = q.density === 'full';
+  const count = high ? 220 : 110;
   // Must run before any material compiles (it patches shared shader chunks).
   useMemo(() => fx && patchHeightFog(), [fx]);
-  const fxState = useMemo(() => ({ on: fx, high }), [fx, high]);
+  const fxState = useMemo(() => ({ on: fx, high: q.dof }), [fx, q.dof]);
   // What the camera looks at; depth of field focuses on it.
   const lookTarget = useMemo(() => new THREE.Vector3(), []);
   const skyTime = useMemo<SkyTime>(() => ({ night: 0.75 }), []);
   const dof = useRef<DepthOfFieldEffect>(null);
   const path = route.split('#')[0];
   const inside = !!INTERIORS[path];
-  // Adaptive resolution with fx: drop pixel ratio if the frame rate suffers.
-  const maxDpr = high ? 2 : 1.5;
-  const [dpr, setDpr] = useState(maxDpr);
+  const dpr = Math.min(q.dpr, window.devicePixelRatio || 1);
   // Labels portal into a stable element: drei's <Html> otherwise re-creates its
   // React root when the event system connects after mount.
   const labelLayer = useRef<HTMLDivElement>(null!);
@@ -107,18 +115,14 @@ export default function CityScene({ layout, japanese, mushrooms, route, tier, fx
       }}
     >
       <Canvas
-        dpr={fx ? dpr : [1, maxDpr]}
-        gl={{ antialias: high, powerPreference: 'high-performance' }}
+        dpr={dpr}
+        // MSAA happens in the effect composer (per rung); a multisampled canvas would be wasted.
+        gl={{ antialias: false, powerPreference: 'high-performance' }}
         camera={{ position: [60, 60, 60], fov: 22, near: 0.05, far: 500 }}
         aria-hidden="true"
       >
         <FxContext.Provider value={fxState}>
-        {fx && (
-          <PerformanceMonitor
-            onDecline={() => setDpr((d) => Math.max(1, d - 0.5))}
-            onIncline={() => setDpr((d) => Math.min(maxDpr, d + 0.5))}
-          />
-        )}
+        <StatsProbe rung={quality.pinned ? `${rung} (pinned)` : rung} />
         <color attach="background" args={[NIGHT.getHex()]} />
         {fx ? (
           <fogExp2 attach="fog" args={[HAZE.getHex(), 0.0075]} />
@@ -132,11 +136,11 @@ export default function CityScene({ layout, japanese, mushrooms, route, tier, fx
           <pointLight key={d.slug} position={[d.x, 10, d.z]} color={d.neon} intensity={60} distance={30} />
         ))}
 
-        <Ground high={high} layout={layout} wet={fx} />
-        {fx && <Rain target={lookTarget} inside={inside} high={high} />}
-        <DenseCity layout={layout} count={high ? 220 : 110} high={high} />
-        <BuildingKit layout={layout} count={high ? 220 : 110} high={high} />
-        <Street layout={layout} count={high ? 220 : 110} high={high} detail={detail} wet={fx} />
+        <Ground reflection={q.reflection} resolution={q.reflectionRes} layout={layout} wet={fx} />
+        {fx && q.rain && <Rain target={lookTarget} inside={inside} high={high} />}
+        <DenseCity layout={layout} count={count} high={high} />
+        <BuildingKit layout={layout} count={count} high={high} />
+        <Street layout={layout} count={count} high={high} detail={detail} wet={fx} />
         {layout.blocks.map((b) => {
           if (b.id === 'interest-japanese') {
             return (
@@ -177,22 +181,22 @@ export default function CityScene({ layout, japanese, mushrooms, route, tier, fx
         <FocusFollow dof={dof} target={lookTarget} />
 
         {/* Effects that aren't enabled render as empty fragments (the composer needs elements). */}
-        <EffectComposer multisampling={high ? 4 : 0}>
-          {fx && high ? (
+        <EffectComposer multisampling={q.msaa}>
+          {fx && q.ao ? (
             <N8AO aoRadius={1.2} distanceFalloff={1} intensity={2.2} quality="medium" color="#06030c" />
           ) : (
             <></>
           )}
-          <Bloom mipmapBlur intensity={fx ? 1.6 : high ? 1.3 : 0.9} luminanceThreshold={fx ? 0.6 : 0.55} />
+          <Bloom mipmapBlur intensity={fx ? 1.6 : 1.3} luminanceThreshold={fx ? 0.6 : 0.55} />
           {/* Street views only: indoors the rooms are too shallow and it just softens everything. */}
-          {fx && high && !overview && !inside ? (
+          {fx && q.dof && !overview && !inside ? (
             <DepthOfField ref={dof} target={[0, 0, 0]} worldFocusRange={30} bokehScale={1.5} />
           ) : (
             <></>
           )}
           {fx ? <Grade /> : <></>}
           {fx ? <ToneMapping mode={ToneMappingMode.AGX} /> : <></>}
-          {fx && high ? (
+          {fx && q.ca ? (
             <ChromaticAberration offset={[0.0007, 0.0007]} radialModulation modulationOffset={0.35} />
           ) : (
             <></>
@@ -203,6 +207,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, tier, fx
         </FxContext.Provider>
       </Canvas>
       <div ref={labelLayer} className="city-labels" />
+      {stats && <StatsOverlay />}
     </div>
   );
 }
@@ -349,7 +354,17 @@ function CameraRig({
 
 const GROUND_SIZE = 400;
 
-function Ground({ high, layout, wet }: { high: boolean; layout: CityLayout; wet: boolean }) {
+function Ground({
+  reflection,
+  resolution,
+  layout,
+  wet,
+}: {
+  reflection: 'full' | 'neon' | 'off';
+  resolution: number;
+  layout: CityLayout;
+  wet: boolean;
+}) {
   const { x0, x1 } = layout.mainStreet;
   const dashes = [];
   for (let x = x0; x < x1; x += 3) dashes.push(x);
@@ -386,17 +401,17 @@ function Ground({ high, layout, wet }: { high: boolean; layout: CityLayout; wet:
   // Before the first compile: puddles add their reflection as light.
   useLayoutEffect(() => {
     if (wet && reflector.current) makePuddlesReflect(reflector.current);
-  }, [wet, high]);
+  }, [wet, reflection]);
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01} geometry={geometry}>
-        {high ? (
+        {reflection !== 'off' ? (
           <MeshReflectorMaterial
             key={wet ? 'wet' : 'dry'}
             ref={reflector as React.Ref<any>}
             mirror={0.6}
             blur={[300, 80]}
-            resolution={1024}
+            resolution={resolution}
             mixBlur={1}
             mixStrength={wet ? 2.2 : 1.6}
             roughness={0.9}

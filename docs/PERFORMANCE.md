@@ -1,0 +1,116 @@
+# Performance: budgets, the quality ladder, and how to check
+
+The city has to feel good on an ordinary **work laptop**: integrated graphics
+(Intel Iris Xe, AMD Radeon Graphics), a 1080p–1440p screen at 125–150 % scaling.
+Desktop graphics cards get the full cinematic look on top of that. Read this
+before adding a building, a light, an effect or a big batch of props, and check
+the numbers before committing (see **How to check** below).
+
+Decided 2026-12-14, after the site ran under 10 fps with a long blank load on a
+work laptop. At the time, on a desktop RTX 5060 Ti, the overview drew ~1,380
+draw calls a frame with 23 point lights, ~1.5 M triangles of building kit and a
+full second render of the city for the wet-ground reflection.
+
+## The quality ladder
+
+The site doesn't guess a tier once and live with it. It starts on a rung picked
+from the graphics card's name, measures real frame times, and steps down when
+frames are slow or up when there is headroom (`src/lib/quality.ts`,
+`src/components/city/Ladder.tsx`). Where it settles is remembered per device
+(localStorage), so the next visit starts there.
+
+| Rung | Gets | Starts here |
+|---|---|---|
+| `ultra` | DPR ≤ 2, MSAA ×4, ambient occlusion, depth of field, chromatic aberration, full mirror reflection (512 px), 12 lights | Desktop graphics cards |
+| `high` | DPR ≤ 1.5, MSAA ×4, depth of field, chromatic aberration, neon-only reflection (512 px), 10 lights | Unknown graphics |
+| `medium` | DPR ≤ 1.25, neon-only reflection (384 px), 8 lights | Apple silicon, strong integrated graphics |
+| `laptop` | DPR 1, neon-only reflection (256 px), 7 lights | Integrated graphics, phones and tablets |
+| `lean` | as `laptop`, no rain, no reflection (fake light streaks only) | — |
+| `minimal` | as `lean`, half the background buildings, 5 lights | Software rendering |
+
+Every rung keeps **bloom, the colour grade and the height fog**: they are the look.
+Rain and full density stay down to `laptop`. If `minimal` still can't hold
+~24 fps, the visitor is offered a one-tap switch to the 2D map, remembered for
+that device.
+
+Stepping rules: a 2-second window under ~48 fps steps down; three windows at
+≥ 57 fps step up one rung to probe. A probe that fails sets a ceiling for that
+device. A step down that doesn't help (the frame rate was capped by something
+else, such as a battery saver) is undone and the rung is kept.
+
+### Overrides
+
+- `?quality=ultra|high|medium|laptop|lean|minimal` pins a rung (no adapting).
+  `?quality=laptop` is the way to see the laptop look on a desktop.
+- `?quality=low` forces the 2D map; `?quality=auto` clears any pin.
+- `?stats` shows the stats overlay (below). Both are remembered until cleared
+  (`?stats=0`).
+- `?fx=0` / `?fx=1` turn the cinematic pass off and on, as before.
+
+## Budgets
+
+Measured with `npm run perf` at the `laptop` rung (the counters don't depend on
+the graphics card, so they can be checked anywhere). Draw calls count every pass
+of a frame: the city, the reflection and the effects.
+
+| Where | Draw calls | Triangles | Point lights | Shader programs |
+|---|---|---|---|---|
+| Overview `/` | ≤ 350 | ≤ 500 k | ≤ 8 | ≤ 45 |
+| Street `/resume`, `/districts/*` | ≤ 450 | ≤ 600 k | ≤ 8 | ≤ 50 |
+| Interiors `/interests/*` | ≤ 450 | ≤ 600 k | ≤ 8 | ≤ 55 |
+
+Plus, for the first load: the 3D script chunk stays under 1.5 MB (minified,
+before compression), and everything the overview fetches before it can show
+(scripts, models) under 3 MB.
+
+## Rules for building things
+
+**Lights.** Don't add `<pointLight>` directly. Use `<BudgetLight>`
+(`src/components/city/lights.tsx`): it registers a light with the scene's light
+budget, a fixed handful of real lights that move to the registered lights that
+matter most where the camera is (and fade in), so shaders never recompile.
+Every lit pixel pays for every real light, so the count is fixed per rung.
+For glow that doesn't need to light anything, use emissive materials and
+`LightPool` / `LightBeam` (`fx.tsx`).
+
+**Static geometry.** Wrap the parts of a building that never move in
+`<Static>` (`src/components/city/Static.tsx`). It merges them into one mesh per
+material after they mount. It leaves out by itself anything with a click/hover
+handler, anything transparent, skinned or instanced, and anything that moves
+(it watches, and un-merges a mesh the moment it moves). Mark a mesh
+`userData={{ dynamic: true }}` to keep it out on purpose, such as one whose
+material is swapped at runtime.
+
+**Repeated pieces.** Anything that appears more than ~5 times should be
+instanced (one draw call for all copies), like the building kit and street props.
+
+**Building kit.** Each kit piece gets a simplified far version automatically
+(`npm run models:pack`), and the whole kit ships as one file,
+`public/models/kit.pack.glb`. Kit instances switch to the far version past a
+distance, and small clutter (AC units, ledges, masts) is hidden further out.
+Re-run `npm run models:pack` after changing a kit piece.
+
+**Reflections.** The wet-ground mirror renders only what glows: lights, neon
+signs, lit windows, emissive materials, the sky. A mesh is picked up
+automatically if its material glows. Nothing to do when building.
+
+**Effects.** A new full-screen effect costs on every pixel. Put it on the ladder
+(`ultra` / `high` only) unless it's part of the look.
+
+## Load
+
+1. The page shows a **poster** of the overview at once (`public/poster/`), then
+   the live city cross-fades over it once it is ready. Re-make the poster with
+   `npm run poster` when the skyline changes noticeably, and commit it.
+2. Shaders compile in the background (`compileAsync`) before the first frame,
+   instead of freezing the page.
+3. The building kit is one packed file.
+
+## How to check
+
+- `?stats` on any page: FPS, frame time, current rung, draw calls, triangles,
+  lights, shader programs, textures.
+- `?quality=laptop&stats` to see the laptop look and its counters.
+- `npm run perf` builds nothing. Run `npm run build` first. It serves `dist/`,
+  opens the overview, a street view and both interiors in headless Edge at the
+  `laptop` rung, and fails if a budget above is exceeded.

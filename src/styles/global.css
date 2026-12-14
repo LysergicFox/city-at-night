@@ -75,8 +75,7 @@ h3 {
   pointer-events: none;
   z-index: -1;
 }
-html[data-quality='high'] .stage,
-html[data-quality='medium'] .stage {
+html[data-quality='3d'] .stage {
   display: block;
 }
 
@@ -100,8 +99,7 @@ html[data-quality='low'] .map-layer {
 }
 
 /* ...and a holographic panel floating over the city when 3D is active. */
-html[data-quality='high'] .panel,
-html[data-quality='medium'] .panel {
+html[data-quality='3d'] .panel {
   margin: 1.5rem 1.5rem 40vh auto;
   max-width: 26rem;
   background: #0c0a18cc;
@@ -112,8 +110,7 @@ html[data-quality='medium'] .panel {
 }
 
 @media (max-width: 700px) {
-  html[data-quality='high'] .panel,
-  html[data-quality='medium'] .panel {
+  html[data-quality='3d'] .panel {
     margin: 55vh 0.75rem 2rem;
     max-width: none;
   }
