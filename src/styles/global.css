@@ -78,6 +78,24 @@ h3 {
 html[data-quality='3d'] .stage {
   display: block;
 }
+/* The overview poster (npm run poster), until the live city fades in over it. */
+html[data-quality='3d'] .stage {
+  background:
+    var(--poster-wide) center / cover no-repeat,
+    linear-gradient(#0a0716, #05040b);
+}
+@media (max-aspect-ratio: 4/5) {
+  html[data-quality='3d'] .stage {
+    background:
+      var(--poster-tall) center / cover no-repeat,
+      linear-gradient(#0a0716, #05040b);
+  }
+}
+/* ?poster: only the city (tools/poster.mjs). */
+html[data-poster] body > :not(.stage),
+html[data-poster] .city-labels {
+  visibility: hidden;
+}
 
 /* Layer 2: the 2D map. Shown with JS off, or on the low tier. */
 .map-layer {

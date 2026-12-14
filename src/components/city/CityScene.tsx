@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useProgress } from '@react-three/drei';
 import {
   Bloom,
   ChromaticAberration,
@@ -104,6 +105,9 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
   // Hidden until the first frames have rendered (shaders compiled, textures
   // uploaded), then faded in over the sky backdrop instead of flashing black.
   const [ready, setReady] = useState(false);
+  // No frames until the first models are in and shaders have compiled in the
+  // background (Warmup), so the page never freezes on a first-frame compile.
+  const [warm, setWarm] = useState(false);
   const onReady = () => {
     setReady(true);
     // Rendered fine: re-arm the one-time stale-deploy reload (Base.astro).
@@ -121,6 +125,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
       }}
     >
       <Canvas
+        frameloop={warm ? 'always' : 'never'}
         dpr={dpr}
         // MSAA happens in the effect composer (per rung); a multisampled canvas would be wasted.
         gl={{ antialias: false, powerPreference: 'high-performance' }}
@@ -183,6 +188,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
 
         <CameraRig layout={layout} route={route} look={lookTarget} fx={fx} skyTime={skyTime} />
         {fx && <Sky time={skyTime} />}
+        <Warmup onDone={() => setWarm(true)} />
         <ReadySignal onReady={onReady} />
         <SoundScape layout={layout} wet={fx} />
         <Popups />
@@ -244,6 +250,45 @@ function FocusFollow({ dof, target }: { dof: React.RefObject<DepthOfFieldEffect 
   useFrame(() => {
     dof.current?.target?.copy(target);
   });
+  return null;
+}
+
+/**
+ * Before the first frame: waits for the first models (up to a few seconds),
+ * then compiles every material's shaders with compileAsync, which uses the
+ * browser's parallel shader compile where it has one instead of blocking the
+ * page. The light count is fixed (lights.tsx), so these are the shaders the
+ * frames will use.
+ */
+function Warmup({ onDone }: { onDone: () => void }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      onDone();
+    };
+    const start = performance.now();
+    let quiet = 0;
+    const wait = setInterval(() => {
+      quiet = useProgress.getState().active ? 0 : quiet + 1;
+      const waited = performance.now() - start;
+      if ((quiet >= 3 && waited > 400) || waited > 6000) {
+        clearInterval(wait);
+        Promise.race([gl.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 8000))])
+          .catch(() => {})
+          .then(finish);
+      }
+    }, 100);
+    return () => {
+      clearInterval(wait);
+      done = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return null;
 }
 
