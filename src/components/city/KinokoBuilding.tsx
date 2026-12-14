@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { Static } from './Static';
 import { BudgetLight } from './lights';
 import type { Block } from '../../data/layout';
 import {
@@ -101,12 +102,14 @@ export function KinokoBuilding({ block: b, data, showLabel, labelLayer, near, in
 
   return (
     <group position={[b.x, 0, b.z]}>
-      <Shell mats={mats} />
-      <Exterior mats={mats} detail={detail} />
-      <Apothecary data={data} mats={mats} detail={detail} inside={inside} live={near} />
-      <Stairwell mats={mats} />
-      <Farm data={data} mats={mats} detail={farm} inside={inside} />
-      <Label block={b} y={ROOF_Y + 1.6} visible={showLabel} portal={labelLayer} />
+      <Static>
+        <Shell mats={mats} />
+        <Exterior mats={mats} detail={detail} />
+        <Apothecary data={data} mats={mats} detail={detail} inside={inside} live={near} />
+        <Stairwell mats={mats} />
+        <Farm data={data} mats={mats} detail={farm} inside={inside} />
+        <Label block={b} y={ROOF_Y + 1.6} visible={showLabel} portal={labelLayer} />
+      </Static>
     </group>
   );
 }

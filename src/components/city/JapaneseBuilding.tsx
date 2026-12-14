@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
+import { Static } from './Static';
 import { BudgetLight } from './lights';
 import type { Block } from '../../data/layout';
 import { kanjiOfDay, menuWords, type JapaneseBuildingData } from '../../data/japanese/pick';
@@ -113,12 +114,14 @@ export function JapaneseBuilding({ block: b, data, showLabel, labelLayer, near, 
 
   return (
     <group position={[b.x, 0, b.z]}>
-      <Shell mats={mats} />
-      <Exterior data={data} mats={mats} detail={detail} />
-      <Izakaya data={data} mats={mats} detail={detail} inside={inside} live={near} />
-      <Stairs mats={mats} />
-      <Loft data={data} mats={mats} detail={detail} inside={inside} live={near} />
-      <Label block={b} y={ROOF_Y + 1.6} visible={showLabel} portal={labelLayer} />
+      <Static>
+        <Shell mats={mats} />
+        <Exterior data={data} mats={mats} detail={detail} />
+        <Izakaya data={data} mats={mats} detail={detail} inside={inside} live={near} />
+        <Stairs mats={mats} />
+        <Loft data={data} mats={mats} detail={detail} inside={inside} live={near} />
+        <Label block={b} y={ROOF_Y + 1.6} visible={showLabel} portal={labelLayer} />
+      </Static>
     </group>
   );
 }

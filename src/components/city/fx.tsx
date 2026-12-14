@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo } from 'react';
 import { Environment, Lightformer } from '@react-three/drei';
 import { wrapEffect } from '@react-three/postprocessing';
 import { Effect } from 'postprocessing';
@@ -215,16 +215,47 @@ export function LightBeam({
 
 /* ------------------------------------------------------------ light pools */
 
-const poolFragment = /* glsl */ `
-uniform vec3 color;
-uniform float opacity;
+const poolVertex = /* glsl */ `
+attribute vec3 tint;
 varying vec2 vUv;
+varying vec3 vTint;
+void main() {
+  vUv = uv;
+  vTint = tint;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const poolFragment = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vTint;
 void main() {
   float d = length(vUv - 0.5) * 2.0;
   float a = pow(clamp(1.0 - d, 1e-4, 1.0), 2.2);
-  gl_FragColor = vec4(color * a * opacity, 1.0);
+  gl_FragColor = vec4(vTint * a, 1.0);
 }
 `;
+
+/**
+ * One material for every pool, the colour × opacity baked into the vertices:
+ * additive and without depth writes, so draw order doesn't matter and
+ * <Static> can merge all the pools of a building or street into one draw call
+ * (userData.orderFree).
+ */
+let poolMaterial: THREE.ShaderMaterial | null = null;
+function sharedPoolMaterial() {
+  return (poolMaterial ??= new THREE.ShaderMaterial({
+    vertexShader: poolVertex,
+    fragmentShader: poolFragment,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    userData: { orderFree: true },
+  }));
+}
 
 /**
  * A soft glow of light spilled on a surface: cheaper and softer than another
@@ -245,26 +276,16 @@ export function LightPool({
   opacity?: number;
   rotation?: [number, number, number];
 }) {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: poolFragment,
-        uniforms: { color: { value: new THREE.Color(color) }, opacity: { value: opacity } },
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      }),
-    [color, opacity],
-  );
-  return (
-    <mesh position={position} rotation={rotation} scale={[scale[0], scale[1], 1]} material={material}>
-      <planeGeometry args={[size, size]} />
-    </mesh>
-  );
+  const geometry = useMemo(() => {
+    const g = new THREE.PlaneGeometry(size, size);
+    const c = new THREE.Color(color).multiplyScalar(opacity);
+    const tint = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < tint.length; i += 3) tint.set([c.r, c.g, c.b], i);
+    g.setAttribute('tint', new THREE.BufferAttribute(tint, 3));
+    return g;
+  }, [size, color, opacity]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh position={position} rotation={rotation} scale={[scale[0], scale[1], 1]} material={sharedPoolMaterial()} geometry={geometry} />;
 }
 
 /** Renders children only when the cinematic pass is on. */

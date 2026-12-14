@@ -25,6 +25,38 @@ const MAX_INSTANCE_TRIS = 300;
 
 extend({ MeshReflectorMaterialImpl });
 
+/**
+ * Does a texture have anything bright in it? Baked props all carry an emissive
+ * map, mostly black; only the ones with lit screens, signs or bulbs glow.
+ * Measured once per texture on a 64 px copy (null while it's still loading).
+ */
+const bright = new WeakMap<THREE.Texture, boolean>();
+let probe: CanvasRenderingContext2D | null = null;
+function hasBrightPixels(t: THREE.Texture): boolean | null {
+  const known = bright.get(t);
+  if (known !== undefined) return known;
+  const img = t.image as CanvasImageSource & { width?: number; height?: number };
+  if (!img || !img.width || !img.height) return null;
+  try {
+    probe ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!probe) return true;
+    const N = 64;
+    probe.canvas.width = N;
+    probe.canvas.height = N;
+    probe.clearRect(0, 0, N, N);
+    probe.drawImage(img, 0, 0, N, N);
+    const d = probe.getImageData(0, 0, N, N).data;
+    let lit = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 > 100) lit++;
+    const result = lit / (N * N) > 0.003;
+    bright.set(t, result);
+    return result;
+  } catch {
+    bright.set(t, true); // can't read it (cross-origin): assume it glows
+    return true;
+  }
+}
+
 function glows(m: THREE.Material): boolean {
   if (m.userData.reflect !== undefined) return !!m.userData.reflect;
   const basic = m as THREE.MeshBasicMaterial;
@@ -35,7 +67,8 @@ function glows(m: THREE.Material): boolean {
   const std = m as THREE.MeshStandardMaterial;
   if (std.emissive && std.emissiveIntensity > 0) {
     const e = std.emissive;
-    return (e.r + e.g + e.b) * std.emissiveIntensity > 0.15;
+    if ((e.r + e.g + e.b) * std.emissiveIntensity <= 0.15) return false;
+    return std.emissiveMap ? hasBrightPixels(std.emissiveMap) === true : true;
   }
   return false;
 }
@@ -70,6 +103,8 @@ export function tagGlow(scene: THREE.Object3D) {
 
 export interface ReflectorProps {
   mode: 'full' | 'neon';
+  /** Keep the last reflection instead of rendering a new one (the camera is indoors). */
+  paused?: boolean;
   resolution?: number;
   blur?: [number, number];
   mixBlur?: number;
@@ -88,6 +123,7 @@ export interface ReflectorProps {
 export const ReflectorMaterial = forwardRef<THREE.Material, ReflectorProps>(function ReflectorMaterial(
   {
     mode,
+    paused = false,
     mixBlur = 0,
     mixStrength = 1,
     resolution = 256,
@@ -205,7 +241,7 @@ export const ReflectorMaterial = forwardRef<THREE.Material, ReflectorProps>(func
 
   useFrame((_, dt) => {
     const parent = parentOf();
-    if (!parent) return;
+    if (!parent || paused) return;
     if (mode === 'neon') {
       tagTimer.current -= dt;
       if (tagTimer.current <= 0) {

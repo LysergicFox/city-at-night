@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { Static } from './Static';
 import { BudgetLight } from './lights';
 import type { Block, CityLayout } from '../../data/layout';
 import { JA_SANS, textTexture } from './textures';
@@ -34,24 +35,26 @@ export function NightMarket({ layout, sign, detail }: Props) {
 
   return (
     <group>
-      {/* Market street paving */}
-      <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0.005, streetZ]}>
-        <planeGeometry args={[x1 - x0, 4.5]} />
-        <meshStandardMaterial color="#1e1013" roughness={0.55} metalness={0.2} />
-      </mesh>
-      <LanternString from={[x0 + 0.5, streetZ - 1.8]} to={[x1 - 0.5, streetZ - 1.8]} />
-      <LanternString from={[x0 + 0.5, streetZ + 1.8]} to={[x1 - 0.5, streetZ + 1.8]} />
-      {stalls.map((s) => (
-        <Stall key={s.id} block={s} closedText={sign.closed?.ja ?? '準備中'} />
-      ))}
-      <FoodCart position={[x0 + 1.6, 0, streetZ + 0.2]} detail={detail} />
-      {!detail && (
-        <>
-          <VendingMachine position={[x1 - 0.9, 0, market.z + 2.4]} color="#5ad1ff" />
-          <VendingMachine position={[x1 - 1.9, 0, market.z + 2.4]} color="#ff8ad8" />
-        </>
-      )}
-      <MarketSign position={[x0 + 0.4, 0, streetZ + 2.6]} text={sign.market?.ja ?? '夜市'} />
+      <Static>
+        {/* Market street paving */}
+        <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0.005, streetZ]}>
+          <planeGeometry args={[x1 - x0, 4.5]} />
+          <meshStandardMaterial color="#1e1013" roughness={0.55} metalness={0.2} />
+        </mesh>
+        <LanternString from={[x0 + 0.5, streetZ - 1.8]} to={[x1 - 0.5, streetZ - 1.8]} />
+        <LanternString from={[x0 + 0.5, streetZ + 1.8]} to={[x1 - 0.5, streetZ + 1.8]} />
+        {stalls.map((s) => (
+          <Stall key={s.id} block={s} closedText={sign.closed?.ja ?? '準備中'} />
+        ))}
+        <FoodCart position={[x0 + 1.6, 0, streetZ + 0.2]} detail={detail} />
+        {!detail && (
+          <>
+            <VendingMachine position={[x1 - 0.9, 0, market.z + 2.4]} color="#5ad1ff" />
+            <VendingMachine position={[x1 - 1.9, 0, market.z + 2.4]} color="#ff8ad8" />
+          </>
+        )}
+        <MarketSign position={[x0 + 0.4, 0, streetZ + 2.6]} text={sign.market?.ja ?? '夜市'} />
+      </Static>
     </group>
   );
 }

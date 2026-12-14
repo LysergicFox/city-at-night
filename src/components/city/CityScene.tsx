@@ -13,6 +13,7 @@ import {
 } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode, type DepthOfFieldEffect } from 'postprocessing';
 import * as THREE from 'three';
+import { Static } from './Static';
 import { focusFor, type Block, type CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { MushroomData } from '../../data/mushrooms/pick';
@@ -143,7 +144,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
           <BudgetLight key={d.slug} position={[d.x, 10, d.z]} color={d.neon} intensity={60} distance={30} />
         ))}
 
-        <Ground reflection={q.reflection} resolution={q.reflectionRes} layout={layout} wet={fx} />
+        <Ground reflection={q.reflection} resolution={q.reflectionRes} paused={inside} layout={layout} wet={fx} />
         {fx && q.rain && <Rain target={lookTarget} inside={inside} high={high} />}
         <DenseCity layout={layout} count={count} high={high} />
         <BuildingKit layout={layout} count={count} high={high} />
@@ -383,11 +384,14 @@ const GROUND_SIZE = 400;
 function Ground({
   reflection,
   resolution,
+  paused,
   layout,
   wet,
 }: {
   reflection: 'full' | 'neon' | 'off';
   resolution: number;
+  /** Indoors: the street's reflection keeps its last frame. */
+  paused: boolean;
   layout: CityLayout;
   wet: boolean;
 }) {
@@ -430,52 +434,55 @@ function Ground({
   }, [wet, reflection]);
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.01} geometry={geometry}>
-        {reflection !== 'off' ? (
-          <ReflectorMaterial
-            key={wet ? 'wet' : 'dry'}
-            mode={reflection}
-            ref={reflector as React.Ref<any>}
-            mirror={0.6}
-            blur={[300, 80]}
-            resolution={resolution}
-            mixBlur={1}
-            mixStrength={wet ? 2.2 : 1.6}
-            roughness={0.9}
-            depthScale={1}
-            minDepthThreshold={0.4}
-            maxDepthThreshold={1.4}
-            color={wet ? '#17132a' : '#0b0914'}
-            metalness={0.6}
-            map={puddles?.color}
-            roughnessMap={puddles?.roughness}
-          />
-        ) : (
-          <meshStandardMaterial
-            key={wet ? 'wet' : 'dry'}
-            color={wet ? '#17132a' : '#0b0914'}
-            roughness={wet ? 0.9 : 0.6}
-            metalness={0.4}
-            map={puddles?.color}
-            roughnessMap={puddles?.roughness}
-          />
-        )}
-      </mesh>
-      {/* Main street: when wet, see-through so the reflections show on it too */}
-      <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0, 0]}>
-        <planeGeometry args={[x1 - x0, 3.2]} />
-        {wet ? (
-          <meshStandardMaterial color="#141024" roughness={0.35} transparent opacity={0.5} depthWrite={false} />
-        ) : (
-          <meshStandardMaterial color="#141024" roughness={0.5} />
-        )}
-      </mesh>
-      {dashes.map((x) => (
-        <mesh key={x} rotation-x={-Math.PI / 2} position={[x + 0.75, 0.01, 0]}>
-          <planeGeometry args={[1.5, 0.08]} />
-          <meshBasicMaterial color="#ffc857" toneMapped={false} />
+      <Static>
+        <mesh rotation-x={-Math.PI / 2} position-y={-0.01} geometry={geometry}>
+          {reflection !== 'off' ? (
+            <ReflectorMaterial
+              key={wet ? 'wet' : 'dry'}
+              mode={reflection}
+            paused={paused}
+              ref={reflector as React.Ref<any>}
+              mirror={0.6}
+              blur={[300, 80]}
+              resolution={resolution}
+              mixBlur={1}
+              mixStrength={wet ? 2.2 : 1.6}
+              roughness={0.9}
+              depthScale={1}
+              minDepthThreshold={0.4}
+              maxDepthThreshold={1.4}
+              color={wet ? '#17132a' : '#0b0914'}
+              metalness={0.6}
+              map={puddles?.color}
+              roughnessMap={puddles?.roughness}
+            />
+          ) : (
+            <meshStandardMaterial
+              key={wet ? 'wet' : 'dry'}
+              color={wet ? '#17132a' : '#0b0914'}
+              roughness={wet ? 0.9 : 0.6}
+              metalness={0.4}
+              map={puddles?.color}
+              roughnessMap={puddles?.roughness}
+            />
+          )}
         </mesh>
-      ))}
+        {/* Main street: when wet, see-through so the reflections show on it too */}
+        <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0, 0]}>
+          <planeGeometry args={[x1 - x0, 3.2]} />
+          {wet ? (
+            <meshStandardMaterial color="#141024" roughness={0.35} transparent opacity={0.5} depthWrite={false} />
+          ) : (
+            <meshStandardMaterial color="#141024" roughness={0.5} />
+          )}
+        </mesh>
+        {dashes.map((x) => (
+          <mesh key={x} rotation-x={-Math.PI / 2} position={[x + 0.75, 0.01, 0]}>
+            <planeGeometry args={[1.5, 0.08]} />
+            <meshBasicMaterial color="#ffc857" toneMapped={false} />
+          </mesh>
+        ))}
+      </Static>
     </group>
   );
 }
@@ -513,37 +520,39 @@ function HeroBlock({ block: b, showLabel, labelLayer }: HeroProps) {
 
   return (
     <group position={[b.x, 0, b.z]}>
-      <mesh position-y={b.h / 2}>
-        <boxGeometry args={[b.w, b.h, b.d]} />
-        <meshStandardMaterial
-          onBeforeCompile={grimeShader}
-          customProgramCacheKey={grimeKey}
-          color="#16121f"
-          emissive={lit ? '#ffffff' : '#000000'}
-          emissiveMap={windows}
-          emissiveIntensity={lit ? 1.2 : 0}
-          roughness={0.8}
-        />
-      </mesh>
-      {/* Neon sign facing the street */}
-      <mesh position={[0, Math.min(b.h * 0.35, 3.2), b.d / 2 + 0.06]}>
-        <boxGeometry args={[b.w * 0.8, 0.5, 0.08]} />
-        <meshBasicMaterial color={trim} toneMapped={false} />
-      </mesh>
-      {/* Roof trim: a neon outline around the roof edge */}
-      {[
-        { pos: [0, 0, b.d / 2], size: [b.w + 0.1, 0.1, 0.1] },
-        { pos: [0, 0, -b.d / 2], size: [b.w + 0.1, 0.1, 0.1] },
-        { pos: [b.w / 2, 0, 0], size: [0.1, 0.1, b.d + 0.1] },
-        { pos: [-b.w / 2, 0, 0], size: [0.1, 0.1, b.d + 0.1] },
-      ].map(({ pos, size }, i) => (
-        <mesh key={i} position={[pos[0], b.h + 0.05, pos[2]]}>
-          <boxGeometry args={size as [number, number, number]} />
+      <Static>
+        <mesh position-y={b.h / 2}>
+          <boxGeometry args={[b.w, b.h, b.d]} />
+          <meshStandardMaterial
+            onBeforeCompile={grimeShader}
+            customProgramCacheKey={grimeKey}
+            color="#16121f"
+            emissive={lit ? '#ffffff' : '#000000'}
+            emissiveMap={windows}
+            emissiveIntensity={lit ? 1.2 : 0}
+            roughness={0.8}
+          />
+        </mesh>
+        {/* Neon sign facing the street */}
+        <mesh position={[0, Math.min(b.h * 0.35, 3.2), b.d / 2 + 0.06]}>
+          <boxGeometry args={[b.w * 0.8, 0.5, 0.08]} />
           <meshBasicMaterial color={trim} toneMapped={false} />
         </mesh>
-      ))}
-      <Label block={b} y={b.h + 1.4} visible={showLabel} portal={labelLayer} />
-      {lit && <SignSpill color={trim} width={b.w} depth={b.d} />}
+        {/* Roof trim: a neon outline around the roof edge */}
+        {[
+          { pos: [0, 0, b.d / 2], size: [b.w + 0.1, 0.1, 0.1] },
+          { pos: [0, 0, -b.d / 2], size: [b.w + 0.1, 0.1, 0.1] },
+          { pos: [b.w / 2, 0, 0], size: [0.1, 0.1, b.d + 0.1] },
+          { pos: [-b.w / 2, 0, 0], size: [0.1, 0.1, b.d + 0.1] },
+        ].map(({ pos, size }, i) => (
+          <mesh key={i} position={[pos[0], b.h + 0.05, pos[2]]}>
+            <boxGeometry args={size as [number, number, number]} />
+            <meshBasicMaterial color={trim} toneMapped={false} />
+          </mesh>
+        ))}
+        <Label block={b} y={b.h + 1.4} visible={showLabel} portal={labelLayer} />
+        {lit && <SignSpill color={trim} width={b.w} depth={b.d} />}
+      </Static>
     </group>
   );
 }

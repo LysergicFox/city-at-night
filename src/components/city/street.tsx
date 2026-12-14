@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { Static } from './Static';
 import type { Block, CityLayout } from '../../data/layout';
 import { url } from '../../lib/url';
 import { CROSS_HALF, crossStreetX, cityFillers, type Filler } from './density';
@@ -760,57 +761,59 @@ export function Street({
   const plan = useMemo(() => planStreet(layout, cityFillers(layout, count).kept, high), [layout, count, high]);
   return (
     <group>
-      <CrossStreetRoad cx={cx} wet={wet} />
-      <Cables spans={plan.cables} />
-      <StreetLights spots={plan.spots} />
-      <FxOnly>
-        {plan.pools.map((p, i) => (
-          <LightPool key={i} position={p.p} size={p.size} scale={p.scale} color={p.color} opacity={p.opacity} rotation={p.rotation} />
-        ))}
-      </FxOnly>
-      {!detail && <LampStandIns lamps={plan.lamps} />}
-      {detail && (
-        <>
-          {plan.lamps.map((l, i) => (
-            <Prop key={`l${i}`} src="street/street_lamp.glb" position={[l.x, 0, l.z]} rotation={[0, l.ry, 0]} />
+      <Static>
+        <CrossStreetRoad cx={cx} wet={wet} />
+        <Cables spans={plan.cables} />
+        <StreetLights spots={plan.spots} />
+        <FxOnly>
+          {plan.pools.map((p, i) => (
+            <LightPool key={i} position={p.p} size={p.size} scale={p.scale} color={p.color} opacity={p.opacity} rotation={p.rotation} />
           ))}
-          {plan.poles.map((p, i) => (
-            <Prop key={`p${i}`} src="street/utility_pole.glb" position={[p.x, 0, p.z]} rotation={[0, p.ry, 0]} />
-          ))}
-          {plan.wallLamps.map((w, i) => (
-            <Prop key={`w${i}`} src="street/wall_lamp.glb" position={[w.x, w.y!, w.z]} rotation={[0, w.ry, 0]} />
-          ))}
-          {plan.awnings.map((a, i) => (
-            <group key={`a${i}`} position={[a.x, a.y!, a.z]} rotation={[0, a.ry, 0]} scale={[a.sx ?? 1, 1, 1]}>
-              <Prop src="street/awning.glb" />
-            </group>
-          ))}
-          {plan.bollards.map((b, i) => (
-            <Prop key={`b${i}`} src="street/bollard.glb" position={[b.x, 0, b.z]} />
-          ))}
-          {plan.vending.map((v, i) => (
-            <VendingMachine key={`v${i}`} v={v} />
-          ))}
-          {plan.signals.map((s, i) => (
-            <group key={`s${i}`} position={[s.x, 0, s.z]} rotation={[0, s.ry, 0]}>
-              <Prop src="street/traffic_light.glb" />
-              <SignalLamps />
-            </group>
-          ))}
-          {plan.parked.map((c, i) => (
-            <Prop key={`c${i}`} src={`street/${c.src}.glb`} position={[c.x, 0, c.z]} rotation={[0, c.ry, 0]} />
-          ))}
-          {plan.standing.map((p, i) => (
-            <Stander key={`st${i}`} p={p} />
-          ))}
-          {plan.walks.map((w, i) => (
-            <Suspense key={`wk${i}`} fallback={null}>
-              <Walker walk={w} src="pedestrian_umbrella" />
-            </Suspense>
-          ))}
-          <Traffic cx={cx} perLane={high ? 3 : 2} wet={wet} />
-        </>
-      )}
+        </FxOnly>
+        {!detail && <LampStandIns lamps={plan.lamps} />}
+        {detail && (
+          <>
+            {plan.lamps.map((l, i) => (
+              <Prop key={`l${i}`} src="street/street_lamp.glb" position={[l.x, 0, l.z]} rotation={[0, l.ry, 0]} />
+            ))}
+            {plan.poles.map((p, i) => (
+              <Prop key={`p${i}`} src="street/utility_pole.glb" position={[p.x, 0, p.z]} rotation={[0, p.ry, 0]} />
+            ))}
+            {plan.wallLamps.map((w, i) => (
+              <Prop key={`w${i}`} src="street/wall_lamp.glb" position={[w.x, w.y!, w.z]} rotation={[0, w.ry, 0]} />
+            ))}
+            {plan.awnings.map((a, i) => (
+              <group key={`a${i}`} position={[a.x, a.y!, a.z]} rotation={[0, a.ry, 0]} scale={[a.sx ?? 1, 1, 1]}>
+                <Prop src="street/awning.glb" />
+              </group>
+            ))}
+            {plan.bollards.map((b, i) => (
+              <Prop key={`b${i}`} src="street/bollard.glb" position={[b.x, 0, b.z]} />
+            ))}
+            {plan.vending.map((v, i) => (
+              <VendingMachine key={`v${i}`} v={v} />
+            ))}
+            {plan.signals.map((s, i) => (
+              <group key={`s${i}`} position={[s.x, 0, s.z]} rotation={[0, s.ry, 0]}>
+                <Prop src="street/traffic_light.glb" />
+                <SignalLamps />
+              </group>
+            ))}
+            {plan.parked.map((c, i) => (
+              <Prop key={`c${i}`} src={`street/${c.src}.glb`} position={[c.x, 0, c.z]} rotation={[0, c.ry, 0]} />
+            ))}
+            {plan.standing.map((p, i) => (
+              <Stander key={`st${i}`} p={p} />
+            ))}
+            {plan.walks.map((w, i) => (
+              <Suspense key={`wk${i}`} fallback={null}>
+                <Walker walk={w} src="pedestrian_umbrella" />
+              </Suspense>
+            ))}
+            <Traffic cx={cx} perLane={high ? 3 : 2} wet={wet} />
+          </>
+        )}
+      </Static>
     </group>
   );
 }
