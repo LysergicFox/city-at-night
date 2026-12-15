@@ -10,8 +10,8 @@
 ---
 
 <script is:inline>
-  // Show it only on the first page of a visit, if that's the home page, with
-  // the 3D city, and not seen this session (?intro=1 forces, ?intro=0 skips).
+  // Show it on every full load of the home page with the 3D city (not when
+  // navigating back to it inside the site). ?intro=0 skips it.
   (function () {
     if (window.__cityIntroRan) return;
     window.__cityIntroRan = true;
@@ -19,9 +19,6 @@
     if (location.pathname !== window['__cityFirstPath']) return;
     var q = new URLSearchParams(location.search).get('intro');
     if (q === '0' || html.dataset.quality !== '3d') return;
-    try {
-      if (q !== '1' && sessionStorage.getItem('city-intro') === 'seen') return;
-    } catch (e) {}
     html.dataset.intro = 'playing';
   })();
 </script>
@@ -107,8 +104,8 @@
 
 <script>
   import { sound } from '../lib/sound/engine';
-  import { stinger, swell } from '../lib/sound/intro';
-  import { INTRO_KEY, READY_EVENT } from '../lib/intro';
+  import { stinger } from '../lib/sound/intro';
+  import { READY_EVENT } from '../lib/intro';
   import { RUNG_EVENT } from '../lib/quality';
 
   const html = document.documentElement;
@@ -127,7 +124,7 @@
     const fitBlur = () => {
       el.classList.toggle('intro-light', LIGHT.includes(window.__cityRung ?? ''));
       // The device got the 2D map after all: there's no city to enter.
-      if (html.dataset.quality === 'low') finish(false, true);
+      if (html.dataset.quality === 'low') finish(true);
     };
     window.addEventListener(RUNG_EVENT, fitBlur);
     fitBlur();
@@ -201,7 +198,7 @@
       stage('entering');
       // Let the sign power-surge with the stinger, then lift once the city is
       // drawing (or give up waiting after a while and lift anyway).
-      const lift = () => finish(withSound);
+      const lift = () => finish();
       const minWait = window.setTimeout(() => {
         if (window.__cityReady) lift();
         else {
@@ -214,17 +211,13 @@
     });
 
     let done = false;
-    function finish(withSound: boolean, instant = false) {
+    function finish(instant = false) {
       if (done) return;
       done = true;
       timers.splice(0).forEach(clearTimeout);
       clearTimeout(faultTimer);
       document.removeEventListener('keydown', skip, true);
       window.removeEventListener(RUNG_EVENT, fitBlur);
-      try {
-        sessionStorage.setItem(INTRO_KEY, 'seen');
-      } catch {}
-      if (withSound) swell();
       // The camera starts its fly-in as soon as the attribute goes.
       delete html.dataset.intro;
       if (instant) return el?.remove();

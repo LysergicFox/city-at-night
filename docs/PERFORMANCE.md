@@ -128,7 +128,7 @@ indoors. Only `ultra` reflects the whole city.
 
 ## Load
 
-1. On the home page, a visit opens with the **intro** (`src/components/Intro.astro`,
+1. Every full load of the home page opens with the **intro** (`src/components/Intro.astro`,
    `src/lib/intro.ts`): a few seconds of title cards while the city loads
    behind a dark blur, then "Enter with sound" / "Enter quietly". If the city
    still isn't ready on Enter, the sign holds until it is. The ladder doesn't
