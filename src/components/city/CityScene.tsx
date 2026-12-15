@@ -19,6 +19,7 @@ import { focusFor, type Block, type CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { MushroomData } from '../../data/mushrooms/pick';
 import { RUNG_EVENT, SETTINGS, type Quality, type Rung } from '../../lib/quality';
+import { introActive, READY_EVENT } from '../../lib/intro';
 import { hash, windowTexture } from './textures';
 import { DenseCity, grimeShader } from './density';
 import { BuildingKit } from './buildingKit';
@@ -117,6 +118,9 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
   const [warm, setWarm] = useState(false);
   const onReady = () => {
     setReady(true);
+    // The intro (Intro.astro) waits for this before it lifts.
+    window.__cityReady = true;
+    window.dispatchEvent(new Event(READY_EVENT));
     // Rendered fine: re-arm the one-time stale-deploy reload (Base.astro).
     try {
       sessionStorage.removeItem('city-reloaded');
@@ -339,6 +343,9 @@ function CameraRig({
   const goalPos = useMemo(() => new THREE.Vector3(), []);
   const goalLook = useMemo(() => new THREE.Vector3(), []);
   const sky = useMemo(() => new THREE.Color(), []);
+  // While the intro is up the camera drifts in a slow orbit, high and far;
+  // when it lifts, a slower glide down to the overview.
+  const intro = useRef({ holding: false, glideUntil: 0 });
 
   // Overview framing: centre of everything.
   const center = useMemo(() => {
@@ -355,8 +362,9 @@ function CameraRig({
     look.current.copy(center);
   }, [center]);
 
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
     const path = route.split('#')[0];
+    const now = state.clock.elapsedTime;
     const cam = camera as THREE.PerspectiveCamera;
     let fov = 22;
     let night = 0.75;
@@ -398,6 +406,13 @@ function CameraRig({
         goalLook.set(focus.x + shift, Math.min(focus.h * 0.45, 4), focus.z);
         fov = 50;
         night = 0.9;
+      } else if (introActive()) {
+        const a = Math.PI / 4 + now * 0.035;
+        goalLook.copy(center);
+        goalPos.set(center.x + Math.cos(a) * 125, 95, center.z + Math.sin(a) * 125);
+        fov = size.width / size.height < 1 ? 38 : 28;
+        rate = 0.6;
+        intro.current.holding = true;
       } else {
         // Isometric-style overview: far away with a narrow FOV. On wide screens,
         // slide the view along screen-right so the city sits left of the panel.
@@ -408,6 +423,11 @@ function CameraRig({
       }
     }
 
+    if (intro.current.holding && !introActive()) {
+      intro.current.holding = false;
+      intro.current.glideUntil = now + 4;
+    }
+    if (now < intro.current.glideUntil) rate = Math.min(rate, 0.9);
     const k = 1 - Math.exp(-dt * rate);
     cam.position.lerp(goalPos, k);
     look.current.lerp(goalLook, k);

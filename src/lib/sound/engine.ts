@@ -121,8 +121,8 @@ class SoundEngine {
     this.on = true;
     this.subs.forEach((f) => f(true));
     const start = (e: Event) => {
-      // The speaker button handles its own click.
-      if ((e.target as Element | null)?.closest?.('.sound-toggle')) return;
+      // The speaker button and the intro's buttons handle their own clicks.
+      if ((e.target as Element | null)?.closest?.('.sound-toggle, .intro')) return;
       off();
       if (this.on) this.setEnabled(true);
     };

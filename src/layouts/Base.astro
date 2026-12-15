@@ -6,12 +6,13 @@
  */
 import { ClientRouter } from 'astro:transitions';
 import Hud from '../components/Hud.astro';
+import Intro from '../components/Intro.astro';
 import CityMap from '../components/CityMap.astro';
 import CityStage from '../components/city/CityStage';
 import { loadCity } from '../lib/city';
 import { loadJapanese } from '../lib/japanese';
 import { loadMushroomsForScene } from '../lib/mushrooms';
-import { routeOf, url } from '../lib/url';
+import { routeOf } from '../lib/url';
 import { site } from '../data/site';
 import '../styles/global.css';
 
@@ -27,9 +28,6 @@ const japanese = await loadJapanese();
 const mushrooms = await loadMushroomsForScene();
 const current = routeOf(Astro.url.pathname);
 const fullTitle = title ? `${title} · ${site.name}` : site.name;
-// The overview poster shown at once while the 3D city loads (docs/PERFORMANCE.md).
-const posterWide = url('poster/overview-wide.webp');
-const posterTall = url('poster/overview-tall.webp');
 ---
 
 <!doctype html>
@@ -43,8 +41,6 @@ const posterTall = url('poster/overview-tall.webp');
     <meta property="og:description" content={description} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <ClientRouter />
-    <link rel="preload" as="image" href={posterWide} media="(min-aspect-ratio: 4/5) and (prefers-reduced-motion: no-preference)" fetchpriority="high" />
-    <link rel="preload" as="image" href={posterTall} media="(max-aspect-ratio: 4/5) and (prefers-reduced-motion: no-preference)" fetchpriority="high" />
     <script is:inline>
       // Mark JS as available and restore the quality tier after each page swap
       // (ClientRouter replaces <html> attributes on navigation).
@@ -54,21 +50,21 @@ const posterTall = url('poster/overview-tall.webp');
           html.dataset.js = '1';
           if (window.__cityTier) html.dataset.quality = window.__cityTier;
           else if (!html.dataset.quality) {
-            // A first guess before any script loads, so the poster and the
-            // 3D layout show at once; CityStage corrects it (src/lib/quality.ts).
+            // A first guess before any script loads, so the 3D layout (and
+            // the intro) show at once; CityStage corrects it (src/lib/quality.ts).
             var low = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator.connection && navigator.connection.saveData);
             try {
               low = low || localStorage.getItem('city-quality-v2') === 'low';
             } catch (e) {}
             html.dataset.quality = low ? 'low' : '3d';
           }
-          // ?poster: the city alone, for tools/poster.mjs.
-          if (/[?&]poster\b/.test(location.search)) html.dataset.poster = '1';
           if (window.__cityFx) document.documentElement.dataset.fx = window.__cityFx;
         };
         apply();
         if (!window.__cityHooked) {
           window.__cityHooked = true;
+          // The page a visit started on: the intro only plays there (Intro.astro).
+          window.__cityFirstPath = location.pathname;
           document.addEventListener('astro:after-swap', apply);
 
           // Right after a deploy, a cached copy of this page can point at
@@ -98,7 +94,8 @@ const posterTall = url('poster/overview-tall.webp');
     </script>
   </head>
   <body>
-    <div class="stage" transition:persist="city-stage" style={`--poster-wide: url('${posterWide}'); --poster-tall: url('${posterTall}')`}>
+    {current === '' && <Intro />}
+    <div class="stage" transition:persist="city-stage">
       <CityStage client:only="react" layout={layout} japanese={japanese} mushrooms={mushrooms} />
     </div>
 

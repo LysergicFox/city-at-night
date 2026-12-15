@@ -62,7 +62,7 @@ try {
   console.log(`\nlaptop rung, ${VIEWPORT.width}×${VIEWPORT.height}\n${head}`);
   for (const v of VIEWS) {
     const page = await browser.newPage({ viewport: VIEWPORT });
-    await page.goto(`http://localhost:${PORT}${v.path}?quality=laptop`);
+    await page.goto(`http://localhost:${PORT}${v.path}?quality=laptop&intro=0`);
     await page.waitForFunction(() => window.__cityStats && window.__cityStats().fps > 0, null, { timeout: 120000 });
     if (v.scroll) await page.evaluate((f) => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * f), v.scroll);
     // Camera flight, lazy models and merges settle.

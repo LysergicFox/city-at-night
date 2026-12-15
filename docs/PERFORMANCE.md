@@ -128,9 +128,12 @@ indoors. Only `ultra` reflects the whole city.
 
 ## Load
 
-1. The page shows a **poster** of the overview at once (`public/poster/`), then
-   the live city cross-fades over it once it is ready. Re-make the poster with
-   `npm run poster` when the skyline changes noticeably, and commit it.
+1. On the home page, a visit opens with the **intro** (`src/components/Intro.astro`,
+   `src/lib/intro.ts`): a few seconds of title cards while the city loads
+   behind a dark blur, then "Enter with sound" / "Enter quietly". If the city
+   still isn't ready on Enter, the sign holds until it is. The ladder doesn't
+   measure while the intro is up (the blur isn't the city's cost). Other
+   pages fade the city in over the night-sky backdrop.
 2. Shaders compile in the background (`compileAsync`) before the first frame,
    instead of freezing the page.
 3. The building kit is one packed file.

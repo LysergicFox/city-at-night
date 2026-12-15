@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RUNGS, saveLadder, type Rung } from '../../lib/quality';
+import { introActive } from '../../lib/intro';
 
 /**
  * The adaptive quality ladder (docs/PERFORMANCE.md): measures frame rate in
@@ -126,7 +127,8 @@ export function Ladder({
   }, [rung]);
 
   useFrame((_, dt) => {
-    if (pinned || document.hidden) return;
+    // The intro's blur costs frames the city itself doesn't: wait until it lifts.
+    if (pinned || document.hidden || introActive()) return;
     const w = win.current;
     if (w.settle > 0) {
       w.settle -= dt;

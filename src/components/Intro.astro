@@ -1,0 +1,543 @@
+---
+/**
+ * The cinematic intro (src/lib/intro.ts): a "best viewed…" card, then
+ * "Welcome to the city" buzzing on as a neon sign, then two ways in. The live
+ * city drifts behind it, dark and blurred; entering lifts it and the camera
+ * flies in. Rendered on the home page only; whether it shows is decided by
+ * the inline script below, before the first paint.
+ */
+
+// The sign's tubes, one span per letter, each with its own power-on moment.
+let seed = 7;
+const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+const tubes = (text: string, from: number, span: number) =>
+  [...text].map((ch, i) => ({ ch, delay: (from + (i / text.length) * span + rnd() * 0.25).toFixed(2) }));
+const WARM = tubes('Welcome to the', 0.05, 0.7);
+const COOL = tubes('CITY', 0.55, 0.6);
+---
+
+<script is:inline>
+  // Show it only on the first page of a visit, if that's the home page, with
+  // the 3D city, and not seen this session (?intro=1 forces, ?intro=0 skips).
+  (function () {
+    if (window.__cityIntroRan) return;
+    window.__cityIntroRan = true;
+    var html = document.documentElement;
+    if (location.pathname !== window['__cityFirstPath']) return;
+    var q = new URLSearchParams(location.search).get('intro');
+    if (q === '0' || html.dataset.quality !== '3d') return;
+    try {
+      if (q !== '1' && sessionStorage.getItem('city-intro') === 'seen') return;
+    } catch (e) {}
+    html.dataset.intro = 'playing';
+  })();
+</script>
+
+<div class="intro" role="dialog" aria-modal="true" aria-label="Welcome to the city" data-stage="best">
+  <div class="intro-best">
+    <span class="intro-icons" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="30" height="30">
+        <path d="M4 15v-3a8 8 0 0 1 16 0v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+        <rect x="3" y="14" width="4.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+        <rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+      </svg>
+      <svg class="intro-rotate" viewBox="0 0 24 24" width="30" height="30">
+        <rect x="8" y="3" width="8" height="14" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+        <path d="M4 19.5a9 9 0 0 0 12 1.5m0 0-2.6-.3m2.6.3-.6-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </span>
+    <p>
+      <span class="intro-desktop">Best viewed on a computer,</span><span class="intro-phone">Best viewed in landscape,</span>
+      <span>with the sound on</span>
+    </p>
+  </div>
+
+  <div class="intro-main">
+    <div class="intro-sign" role="img" aria-label="Welcome to the city">
+      <span class="neon-plate" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="neon neon-warm" aria-hidden="true">
+        {WARM.map((t) => (t.ch === ' ' ? ' ' : <span class="tube" style={`--d: ${t.delay}s`}>{t.ch}</span>))}
+      </span>
+      <span class="neon neon-cool" aria-hidden="true">
+        {COOL.map((t, i) => <span class:list={['tube', { 'tube-faulty': i === COOL.length - 1 }]} style={`--d: ${t.delay}s`}>{t.ch}</span>)}
+      </span>
+    </div>
+    <p class="intro-status" aria-live="polite"></p>
+    <div class="intro-buttons">
+      <button type="button" class="intro-enter intro-enter-sound" data-sound="1">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"></path>
+          <path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+        </svg>
+        Enter with sound
+      </button>
+      <button type="button" class="intro-enter" data-sound="0">Enter quietly</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { sound } from '../lib/sound/engine';
+  import { stinger, swell } from '../lib/sound/intro';
+  import { INTRO_KEY, READY_EVENT } from '../lib/intro';
+  import { RUNG_EVENT } from '../lib/quality';
+
+  const html = document.documentElement;
+  /** Light rungs get a lighter blur: blurring the 3D view costs GPU time. */
+  const LIGHT = ['laptop', 'lean', 'minimal'];
+
+  function start() {
+    const el = document.querySelector<HTMLElement>('.intro');
+    if (!el || !html.dataset.intro || el.dataset.running) return;
+    el.dataset.running = '1';
+    const timers: number[] = [];
+    const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
+    const stage = (s: string) => (el.dataset.stage = s);
+    const status = el.querySelector<HTMLElement>('.intro-status')!;
+
+    const fitBlur = () => {
+      el.classList.toggle('intro-light', LIGHT.includes(window.__cityRung ?? ''));
+      // The device got the 2D map after all: there's no city to enter.
+      if (html.dataset.quality === 'low') finish(false, true);
+    };
+    window.addEventListener(RUNG_EVENT, fitBlur);
+    fitBlur();
+
+    // The sequence: ~2 s card, the sign buzzes on, then the buttons.
+    at(250, () => stage('best'));
+    at(2300, () => stage('sign'));
+    at(4300, () => showButtons());
+
+    // The faulty Y: a stutter and a shower of sparks every few seconds.
+    const sign = el.querySelector<HTMLElement>('.intro-sign')!;
+    const faulty = el.querySelector<HTMLElement>('.tube-faulty');
+    let faultTimer = 0;
+    const sparks = () => {
+      if (!faulty || !el.isConnected) return;
+      faulty.classList.remove('fault');
+      void faulty.offsetWidth;
+      faulty.classList.add('fault');
+      const s = sign.getBoundingClientRect();
+      const f = faulty.getBoundingClientRect();
+      const x0 = f.left - s.left + f.width * (0.35 + Math.random() * 0.3);
+      const y0 = f.top - s.top + f.height * (0.3 + Math.random() * 0.4);
+      const n = 7 + Math.floor(Math.random() * 7);
+      for (let i = 0; i < n; i++) {
+        const p = document.createElement('span');
+        p.className = 'spark';
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        p.style.setProperty('--x', `${x0}px`);
+        p.style.setProperty('--y', `${y0}px`);
+        p.style.setProperty('--dx', `${dir * (10 + Math.random() * 50)}px`);
+        p.style.setProperty('--up', `${-(6 + Math.random() * 26)}px`);
+        p.style.setProperty('--dy', `${30 + Math.random() * 90}px`);
+        p.style.setProperty('--t', `${0.45 + Math.random() * 0.5}s`);
+        sign.append(p);
+        p.addEventListener('animationend', () => p.remove());
+        window.setTimeout(() => p.remove(), 1500);
+      }
+      faultTimer = window.setTimeout(sparks, 1800 + Math.random() * 3200);
+    };
+    const startFault = () => {
+      if (!faultTimer) faultTimer = window.setTimeout(sparks, 900);
+    };
+
+    const showButtons = () => {
+      timers.splice(0).forEach(clearTimeout);
+      startFault();
+      stage('buttons');
+      el.querySelector<HTMLElement>('.intro-enter-sound')?.focus({ preventScroll: true });
+    };
+    // Any click or key before the buttons skips straight to them.
+    const skip = (e: Event) => {
+      if (el.dataset.stage !== 'best' && el.dataset.stage !== 'sign') return;
+      if (e instanceof KeyboardEvent && e.key === 'Tab') return;
+      e.preventDefault();
+      el.classList.add('intro-skipped');
+      showButtons();
+    };
+    el.addEventListener('pointerdown', skip);
+    document.addEventListener('keydown', skip, true);
+
+    let entering = false;
+    el.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLElement>('.intro-enter');
+      if (!b || entering || el.dataset.stage !== 'buttons') return;
+      entering = true;
+      const withSound = b.dataset.sound === '1';
+      if (withSound) {
+        sound.setEnabled(true);
+        stinger();
+      } else if (sound.enabled) sound.setEnabled(false);
+      stage('entering');
+      // Let the sign power-surge with the stinger, then lift once the city is
+      // drawing (or give up waiting after a while and lift anyway).
+      const lift = () => finish(withSound);
+      const minWait = window.setTimeout(() => {
+        if (window.__cityReady) lift();
+        else {
+          status.textContent = 'Lighting up the city…';
+          window.addEventListener(READY_EVENT, lift, { once: true });
+          window.setTimeout(lift, 20000);
+        }
+      }, withSound ? 900 : 350);
+      timers.push(minWait);
+    });
+
+    let done = false;
+    function finish(withSound: boolean, instant = false) {
+      if (done) return;
+      done = true;
+      timers.splice(0).forEach(clearTimeout);
+      clearTimeout(faultTimer);
+      document.removeEventListener('keydown', skip, true);
+      window.removeEventListener(RUNG_EVENT, fitBlur);
+      try {
+        sessionStorage.setItem(INTRO_KEY, 'seen');
+      } catch {}
+      if (withSound) swell();
+      // The camera starts its fly-in as soon as the attribute goes.
+      delete html.dataset.intro;
+      if (instant) return el?.remove();
+      stage('leaving');
+      window.setTimeout(() => el?.remove(), 1600);
+    }
+  }
+
+  start();
+  document.addEventListener('astro:page-load', start);
+</script>
+
+<style>
+  .intro {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    place-items: center;
+    color: #f2ecff;
+    background: #05040b73;
+    backdrop-filter: blur(9px) saturate(1.3);
+    -webkit-backdrop-filter: blur(9px) saturate(1.3);
+    transition:
+      opacity 1.4s ease,
+      backdrop-filter 1.4s ease,
+      background-color 1.4s ease;
+  }
+  .intro.intro-light {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    background: #05040b99;
+  }
+  :global(html[data-intro]) .intro,
+  .intro[data-stage='leaving'] {
+    display: grid;
+  }
+  .intro[data-stage='leaving'] {
+    opacity: 0;
+    pointer-events: none;
+    backdrop-filter: blur(0);
+    -webkit-backdrop-filter: blur(0);
+  }
+  /* Everything else stays put underneath, out of reach. */
+  :global(html[data-intro]) body {
+    overflow: hidden;
+  }
+  .intro > * {
+    grid-area: 1 / 1;
+  }
+
+  /* 1. The "best viewed…" card. */
+  .intro-best {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    padding: 0 1.5rem;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(0.4rem);
+    transition:
+      opacity 0.6s ease,
+      transform 0.6s ease;
+  }
+  .intro[data-stage='best'] .intro-best {
+    opacity: 1;
+    transform: none;
+  }
+  .intro-best p {
+    margin: 0;
+    display: grid;
+    gap: 0.35rem;
+    font: 500 clamp(0.8rem, 2.4vw, 1rem) / 1.4 var(--font-display, system-ui);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #cfc6e8;
+  }
+  .intro-icons {
+    display: flex;
+    gap: 0.9rem;
+    color: #46e8ff;
+    filter: drop-shadow(0 0 8px #46e8ff88);
+  }
+  .intro-phone,
+  .intro-rotate {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    .intro-phone,
+    .intro-rotate {
+      display: inline;
+    }
+    .intro-desktop {
+      display: none;
+    }
+  }
+
+  /* 2. The sign and the way in. */
+  .intro-main {
+    display: grid;
+    justify-items: center;
+    gap: 1.4rem;
+    padding: 0 1.25rem;
+    text-align: center;
+    pointer-events: none;
+  }
+  /*
+   * The sign: LED neon flex on a clear acrylic plate. Each letter is a tube
+   * with a pale core, a saturated edge and a wide glow; unlit tubes still show
+   * faintly. Tubes power on one by one; the Y has a bad connection (sparks()).
+   */
+  .intro-sign {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    padding: clamp(1rem, 3vw, 1.8rem) clamp(1.4rem, 5vw, 3.2rem) clamp(0.6rem, 2vw, 1.2rem);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .intro[data-stage='sign'] .intro-sign,
+  .intro[data-stage='buttons'] .intro-sign,
+  .intro[data-stage='entering'] .intro-sign,
+  .intro[data-stage='leaving'] .intro-sign {
+    opacity: 1;
+  }
+  /* Light thrown onto the wall behind. */
+  .intro-sign::before {
+    content: '';
+    position: absolute;
+    inset: -40% -25%;
+    z-index: -2;
+    background:
+      radial-gradient(ellipse 45% 35% at 50% 35%, #ffc85733, transparent 70%),
+      radial-gradient(ellipse 50% 40% at 50% 70%, #3d8bff38, transparent 70%);
+    opacity: 0;
+    transition: opacity 1.2s ease 0.6s;
+    pointer-events: none;
+  }
+  .intro:not([data-stage='best']) .intro-sign::before {
+    opacity: 1;
+  }
+  .intro.intro-skipped .intro-sign::before {
+    transition-delay: 0s;
+  }
+  /* The clear backing plate, with its mounting holes. */
+  .neon-plate {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 2.2rem;
+    background: linear-gradient(160deg, #ffffff0d, #ffffff03 40%, #ffffff08);
+    border: 1px solid #ffffff1f;
+    box-shadow:
+      inset 0 1px 0 #ffffff26,
+      0 10px 30px #0006;
+  }
+  .neon-plate i {
+    position: absolute;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    border: 1px solid #ffffff40;
+    background: #ffffff10;
+  }
+  .neon-plate i:nth-child(1) { top: 0.7rem; left: 0.9rem; }
+  .neon-plate i:nth-child(2) { top: 0.7rem; right: 0.9rem; }
+  .neon-plate i:nth-child(3) { bottom: 0.7rem; left: 0.9rem; }
+  .neon-plate i:nth-child(4) { bottom: 0.7rem; right: 0.9rem; }
+
+  .neon {
+    display: block;
+    white-space: pre;
+    line-height: 1.05;
+  }
+  .neon-warm {
+    --core: #fff4cf;
+    --edge: #ffb627;
+    --glow: #ffc857;
+    font: 400 clamp(1.5rem, 5.2vw, 3.1rem) 'Segoe Script', 'Snell Roundhand', 'Brush Script MT', cursive;
+    transform: rotate(-4deg) translateX(-6%);
+  }
+  .neon-cool {
+    --core: #eef4ff;
+    --edge: #6aa2ff;
+    --glow: #3d8bff;
+    margin-top: 0.1em;
+    font: 500 clamp(3.4rem, 14vw, 8.5rem) 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    padding-left: 0.12em;
+  }
+  .tube {
+    display: inline-block;
+    color: #ffffff1c;
+    -webkit-text-stroke: 1px #ffffff14;
+    transition:
+      color 0.08s,
+      text-shadow 0.08s;
+  }
+  .tube.lit,
+  .intro.intro-skipped .tube,
+  .intro[data-stage='buttons'] .tube,
+  .intro[data-stage='entering'] .tube,
+  .intro[data-stage='leaving'] .tube {
+    color: var(--core);
+    -webkit-text-stroke: 1.2px var(--edge);
+    text-shadow:
+      0 0 1px var(--core),
+      0 0 4px var(--edge),
+      0 0 10px var(--glow),
+      0 0 22px var(--glow),
+      0 0 46px var(--glow),
+      0 0 80px color-mix(in srgb, var(--glow) 55%, transparent);
+  }
+  /* Power-on: each tube stutters on at its own moment. */
+  .intro[data-stage='sign']:not(.intro-skipped) .tube {
+    animation: tube-on 0.55s steps(1, end) var(--d) forwards;
+  }
+  @keyframes tube-on {
+    0% { color: var(--core); -webkit-text-stroke: 1.2px var(--edge); text-shadow: 0 0 4px var(--edge), 0 0 14px var(--glow); }
+    18% { color: #ffffff1c; -webkit-text-stroke: 1px #ffffff14; text-shadow: none; }
+    34% { color: var(--core); -webkit-text-stroke: 1.2px var(--edge); text-shadow: 0 0 4px var(--edge), 0 0 22px var(--glow); }
+    48% { color: #ffffff30; -webkit-text-stroke: 1px #ffffff14; text-shadow: none; }
+    62%, 100% {
+      color: var(--core);
+      -webkit-text-stroke: 1.2px var(--edge);
+      text-shadow:
+        0 0 1px var(--core),
+        0 0 4px var(--edge),
+        0 0 10px var(--glow),
+        0 0 22px var(--glow),
+        0 0 46px var(--glow),
+        0 0 80px color-mix(in srgb, var(--glow) 55%, transparent);
+    }
+  }
+  /* The bad connection: a stutter, now and then (with sparks). */
+  .intro .tube.tube-faulty.fault {
+    animation: tube-fault 0.5s steps(1, end);
+  }
+  @keyframes tube-fault {
+    0% { color: #ffffff22; -webkit-text-stroke: 1px #ffffff14; text-shadow: none; }
+    14% { color: var(--core); text-shadow: 0 0 6px var(--edge), 0 0 30px var(--glow); }
+    26% { color: #ffffff22; text-shadow: none; }
+    40% { color: var(--core); text-shadow: 0 0 6px var(--edge), 0 0 30px var(--glow); }
+    52% { color: #ffffff30; text-shadow: none; }
+  }
+  /* The power surge on Enter, in step with the stinger's stutters. */
+  .intro[data-stage='entering'] .neon {
+    animation: intro-surge 0.75s linear 0.3s;
+  }
+  @keyframes intro-surge {
+    0% { opacity: 1; }
+    8% { opacity: 0.2; }
+    20% { opacity: 1; }
+    26% { opacity: 0.35; }
+    45% { opacity: 1; filter: brightness(1.5); }
+    52% { opacity: 0.5; }
+    65%, 100% { opacity: 1; filter: none; }
+  }
+  /* Sparks are made by the script, so they need :global (no scoped attribute). */
+  .intro-sign :global(.spark) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #fffdf2;
+    box-shadow:
+      0 0 3px 1px #fff3c4,
+      0 0 8px 3px #ffc857,
+      0 0 16px 4px #ff9d2e88;
+    pointer-events: none;
+    animation: spark var(--t) cubic-bezier(0.25, 0.6, 0.5, 1) forwards;
+  }
+  @keyframes spark {
+    0% { transform: translate(var(--x), var(--y)) scale(1.2); opacity: 1; }
+    35% { transform: translate(calc(var(--x) + var(--dx) * 0.45), calc(var(--y) + var(--up))); opacity: 1; }
+    100% { transform: translate(calc(var(--x) + var(--dx)), calc(var(--y) + var(--dy))) scale(0.4); opacity: 0; }
+  }
+
+  .intro-status {
+    margin: 0;
+    min-height: 1.2em;
+    font: 500 0.75rem var(--font-display, system-ui);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #cfc6e8;
+    opacity: 0.7;
+  }
+  .intro-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8rem;
+    opacity: 0;
+    transform: translateY(0.4rem);
+    transition:
+      opacity 0.5s ease,
+      transform 0.5s ease;
+  }
+  .intro[data-stage='buttons'] .intro-buttons {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .intro-enter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.8rem 1.4rem;
+    font: 600 0.8rem/1 var(--font-display, system-ui);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #cfc6e8;
+    background: #07060daa;
+    border: 1px solid #ffffff38;
+    border-radius: 999px;
+    cursor: pointer;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .intro-enter-sound {
+    color: #46e8ff;
+    border-color: #46e8ffaa;
+    box-shadow:
+      0 0 14px #46e8ff44,
+      inset 0 0 10px #46e8ff22;
+  }
+  .intro-enter:hover,
+  .intro-enter:focus-visible {
+    color: #fff;
+    border-color: #ffffffaa;
+    outline: none;
+  }
+  .intro-enter-sound:hover,
+  .intro-enter-sound:focus-visible {
+    color: #e8fbff;
+    border-color: #46e8ff;
+    box-shadow:
+      0 0 22px #46e8ff88,
+      inset 0 0 14px #46e8ff44;
+  }
+</style>
