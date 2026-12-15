@@ -3,6 +3,17 @@
 import { site } from '../data/site';
 import { url } from '../lib/url';
 import { EGGS } from '../lib/eggs';
+// The detail picker's choices, best first (src/lib/quality.ts).
+const DETAIL_OPTIONS = [
+  { value: 'auto', name: 'Auto', note: 'adjusts to this device' },
+  { value: 'ultra', name: 'Ultra', note: 'every effect' },
+  { value: 'high', name: 'High', note: 'no ambient occlusion' },
+  { value: 'medium', name: 'Medium', note: 'no depth of field, no MSAA' },
+  { value: 'laptop', name: 'Laptop', note: 'integrated graphics' },
+  { value: 'lean', name: 'Lean', note: 'no rain, no reflections' },
+  { value: 'minimal', name: 'Minimal', note: 'half the city' },
+  { value: 'low', name: '2D map', note: 'no 3D' },
+];
 ---
 
 <header class="hud">
@@ -46,6 +57,37 @@ import { EGGS } from '../lib/eggs';
     <input type="range" class="sound-volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
   </div>
 </div>
+<div class="hud-dock">
+<!--
+  Detail level (docs/PERFORMANCE.md): Auto lets the quality ladder decide; a rung
+  or the 2D map pins it on this device. Switches live (CityStage.tsx).
+-->
+<div class="detail">
+  <button type="button" class="detail-toggle" aria-expanded="false" aria-controls="detail-list" title="Detail level">
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path d="M3 18a9 9 0 0 1 18 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+      <path d="M12 18l4.2-5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+      <circle cx="12" cy="18" r="1.6" fill="currentColor"></circle>
+    </svg>
+    <span class="detail-label">Auto</span>
+  </button>
+  <div class="detail-list" id="detail-list" hidden>
+    <p class="detail-head">Detail</p>
+    <ul>
+      {
+        DETAIL_OPTIONS.map((o) => (
+          <li>
+            <button type="button" class="detail-option" data-detail={o.value} aria-pressed="false">
+              <span>{o.name}</span>
+              <small>{o.note}</small>
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="detail-hint">Remembered on this device. Auto steps it up or down to keep things smooth.</p>
+  </div>
+</div>
 <!--
   Easter eggs found (src/lib/eggs.ts, listed in docs/EASTER_EGGS.md): a counter,
   a list of what's been found (the rest stay ???), and a toast for each new one.
@@ -66,6 +108,7 @@ import { EGGS } from '../lib/eggs';
   </div>
   <p class="egg-toast" role="status" aria-live="polite"></p>
 </div>
+</div>
 <!-- Comparison toggle for the cinematic pass (src/lib/fx.ts); shown only after ?fx has been used. -->
 <button type="button" class="fx-toggle" aria-label="Toggle cinematic effects">
   FX <span class="fx-on">on</span><span class="fx-off">off</span>
@@ -74,6 +117,44 @@ import { EGGS } from '../lib/eggs';
 <script>
   import { sound } from '../lib/sound/engine';
   import { EGGS, EGG_EVENT, found, resetEggs, type EggDetail } from '../lib/eggs';
+  import { DETAIL_EVENT, detailChoice, RUNG_EVENT, type DetailChoice } from '../lib/quality';
+
+  // Detail picker: the button shows the choice (and, on Auto, the rung it's on now).
+  const NAMES: Record<string, string> = { ultra: 'Ultra', high: 'High', medium: 'Medium', laptop: 'Laptop', lean: 'Lean', minimal: 'Minimal', low: '2D' };
+  const renderDetail = () => {
+    const choice = detailChoice();
+    const low = document.documentElement.dataset.quality === 'low';
+    const now = low ? 'low' : (window.__cityRung ?? '');
+    const label = choice === 'auto' ? (now ? `Auto · ${NAMES[now]}` : 'Auto') : NAMES[choice];
+    for (const el of document.querySelectorAll('.detail-label')) el.textContent = label;
+    for (const b of document.querySelectorAll('.detail-toggle')) b.setAttribute('aria-label', `Detail: ${label}`);
+    for (const b of document.querySelectorAll<HTMLElement>('.detail-option')) b.setAttribute('aria-pressed', String(b.dataset.detail === choice));
+  };
+  const setDetailOpen = (open: boolean) => {
+    for (const l of document.querySelectorAll<HTMLElement>('.detail-list')) l.hidden = !open;
+    for (const b of document.querySelectorAll('.detail-toggle')) b.setAttribute('aria-expanded', String(open));
+  };
+  window.addEventListener(RUNG_EVENT, renderDetail);
+  document.addEventListener('astro:page-load', renderDetail);
+  renderDetail();
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setDetailOpen(false);
+  });
+  document.addEventListener('click', (e) => {
+    const target = e.target as Element;
+    const toggle = target.closest?.('.detail-toggle');
+    if (toggle) {
+      setDetailOpen(toggle.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
+    const option = target.closest?.<HTMLElement>('.detail-option');
+    if (option) {
+      window.dispatchEvent(new CustomEvent<DetailChoice>(DETAIL_EVENT, { detail: option.dataset.detail as DetailChoice }));
+      renderDetail();
+      return;
+    }
+    if (!target.closest?.('.detail-list')) setDetailOpen(false);
+  });
 
   // The button is re-rendered on every page swap: keep it showing the engine's state.
   const show = (on: boolean) => {
@@ -338,15 +419,119 @@ import { EGGS } from '../lib/eggs';
   .sound-toggle[aria-pressed='false'] .sound-waves {
     display: none;
   }
-  .eggs {
+  /* The detail picker and the egg counter, in a row beside the speaker. */
+  .hud-dock {
     display: none;
     position: fixed;
     left: 3.9rem;
     bottom: 1rem;
     z-index: 30;
+    gap: 0.5rem;
+    align-items: flex-end;
+  }
+  :global(html[data-js][data-quality]) .hud-dock {
+    display: flex;
+  }
+  /* The 2D map: no speaker or eggs, but the picker stays so 3D is one tap back. */
+  :global(html[data-quality='low']) .hud-dock {
+    left: 1rem;
+  }
+  .eggs {
+    display: none;
+    position: relative;
   }
   :global(html[data-quality='3d']) .eggs {
     display: block;
+  }
+  .detail {
+    position: relative;
+  }
+  .detail-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.4rem;
+    padding: 0 0.8rem;
+    font: 600 0.8rem/1 var(--font-display, system-ui);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    color: var(--text);
+    background: #07060dcc;
+    border: 1px solid #ffffff33;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    opacity: 0.75;
+    transition: opacity 0.2s ease;
+  }
+  .detail-toggle svg {
+    color: #46e8ff;
+  }
+  .detail-toggle:hover,
+  .detail-toggle:focus-visible,
+  .detail-toggle[aria-expanded='true'] {
+    opacity: 1;
+  }
+  .detail-list {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 0.5rem);
+    width: 16rem;
+    padding: 0.75rem 0.6rem 0.7rem;
+    background: #0c0a18ee;
+    border: 1px solid #ffffff26;
+    border-radius: 0.75rem;
+    backdrop-filter: blur(8px);
+    font-size: 0.85rem;
+  }
+  .detail-list[hidden] {
+    display: none;
+  }
+  .detail-head {
+    margin: 0 0.3rem 0.4rem;
+    font: 600 0.8rem var(--font-display, system-ui);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #46e8ff;
+  }
+  .detail-list ul {
+    display: grid;
+    gap: 0.1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .detail-option {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.32rem 0.4rem;
+    font: inherit;
+    text-align: left;
+    color: var(--text);
+    background: none;
+    border: 0;
+    border-radius: 0.4rem;
+    cursor: pointer;
+  }
+  .detail-option small {
+    font-size: 0.72rem;
+    opacity: 0.5;
+  }
+  .detail-option:hover,
+  .detail-option:focus-visible {
+    background: #ffffff12;
+  }
+  .detail-option[aria-pressed='true'] {
+    color: #46e8ff;
+    background: #46e8ff1a;
+  }
+  .detail-hint {
+    margin: 0.5rem 0.3rem 0;
+    font-size: 0.72rem;
+    opacity: 0.55;
   }
   .egg-counter {
     display: inline-flex;
@@ -493,11 +678,32 @@ import { EGGS } from '../lib/eggs';
   }
   /* Phones: up in the header beside the speaker; the list and toast drop down. */
   @media (max-width: 700px) {
-    .eggs {
+    .hud-dock,
+    :global(html[data-quality='low']) .hud-dock {
       top: 0.7rem;
       right: 3.7rem;
       bottom: auto;
       left: auto;
+      align-items: flex-start;
+    }
+    :global(html[data-quality='low']) .hud-dock {
+      right: 0.9rem;
+    }
+    /* Icon only (the header is narrow); the list hangs from the screen's right edge. */
+    .detail-label {
+      display: none;
+    }
+    .detail-toggle {
+      width: 2.4rem;
+      padding: 0;
+      justify-content: center;
+    }
+    .detail-list {
+      position: fixed;
+      left: auto;
+      right: 0.9rem;
+      top: 3.6rem;
+      bottom: auto;
     }
     .egg-list {
       left: auto;
@@ -516,8 +722,8 @@ import { EGGS } from '../lib/eggs';
   .fx-toggle {
     display: none;
     position: fixed;
-    left: 9rem;
-    bottom: 1rem;
+    left: 3.9rem;
+    bottom: 3.9rem;
     z-index: 30;
     padding: 0.4rem 0.8rem;
     font: 600 0.8rem var(--font-display, system-ui);

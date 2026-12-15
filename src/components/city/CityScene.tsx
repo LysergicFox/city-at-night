@@ -18,7 +18,7 @@ import { Static } from './Static';
 import { focusFor, type Block, type CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { MushroomData } from '../../data/mushrooms/pick';
-import { SETTINGS, type Quality, type Rung } from '../../lib/quality';
+import { RUNG_EVENT, SETTINGS, type Quality, type Rung } from '../../lib/quality';
 import { hash, windowTexture } from './textures';
 import { DenseCity, grimeShader } from './density';
 import { BuildingKit } from './buildingKit';
@@ -78,6 +78,13 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
   // The quality ladder's current rung (docs/PERFORMANCE.md).
   const [rung, setRung] = useState<Rung>(quality.start);
   const q = SETTINGS[rung];
+  // A new choice from the detail picker restarts the ladder from its rung.
+  useEffect(() => setRung(quality.start), [quality]);
+  // Tell the detail picker where the city is drawing now.
+  useEffect(() => {
+    window.__cityRung = rung;
+    window.dispatchEvent(new Event(RUNG_EVENT));
+  }, [rung]);
   // Full density: all the background buildings, street dressing and rain.
   const high = q.density === 'full';
   const count = high ? 220 : 110;
@@ -134,7 +141,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
       >
         <FxContext.Provider value={fxState}>
         <StatsProbe rung={quality.pinned ? `${rung} (pinned)` : rung} />
-        <Ladder rung={rung} setRung={setRung} pinned={!!quality.pinned} ceiling={quality.ceiling} gpu={quality.gpu} onSlow={() => setSlow(true)} />
+        <Ladder key={`${quality.start}-${quality.pinned}-${quality.ceiling}`} rung={rung} setRung={setRung} pinned={!!quality.pinned} ceiling={quality.ceiling} gpu={quality.gpu} onSlow={() => setSlow(true)} />
         <color attach="background" args={[NIGHT.getHex()]} />
         {fx ? (
           <fogExp2 attach="fog" args={[HAZE.getHex(), 0.0075]} />

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import type { CityLayout } from '../../data/layout';
 import type { JapaneseBuildingData } from '../../data/japanese/pick';
 import type { MushroomData } from '../../data/mushrooms/pick';
-import { chooseMap, detectQuality, statsWanted, type Mode, type Quality } from '../../lib/quality';
+import { chooseMap, detectQuality, DETAIL_EVENT, pinDetail, RUNG_EVENT, statsWanted, type DetailChoice, type Mode, type Quality } from '../../lib/quality';
 import { detectFx } from '../../lib/fx';
 import { routeOf } from '../../lib/url';
 
@@ -25,6 +25,7 @@ function currentRoute(): string {
 function setMode(m: Mode) {
   window.__cityTier = m;
   document.documentElement.dataset.quality = m;
+  window.dispatchEvent(new Event(RUNG_EVENT));
 }
 
 /**
@@ -51,12 +52,22 @@ export default function CityStage({ layout, japanese, mushrooms }: { layout: Cit
     setStats(statsWanted());
     setRoute(currentRoute());
 
+    // The detail picker (Hud.astro): pin a rung, the 2D map, or back to auto, live.
+    const onDetail = (e: Event) => {
+      pinDetail((e as CustomEvent<DetailChoice>).detail);
+      const next = detectQuality();
+      setMode(next.mode);
+      setQuality(next);
+    };
+    window.addEventListener(DETAIL_EVENT, onDetail);
+
     const onLoad = () => setRoute(currentRoute());
     document.addEventListener('astro:page-load', onLoad);
     window.addEventListener('hashchange', onLoad);
     return () => {
       document.removeEventListener('astro:page-load', onLoad);
       window.removeEventListener('hashchange', onLoad);
+      window.removeEventListener(DETAIL_EVENT, onDetail);
     };
   }, []);
 

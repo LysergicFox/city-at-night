@@ -136,6 +136,45 @@ export function saveLadder(gpu: string, rung: Rung, ceiling: Rung) {
   } catch {}
 }
 
+/** What the detail picker (Hud.astro) can choose: let the site decide, a rung, or the 2D map. */
+export type DetailChoice = 'auto' | Rung | 'low';
+/** The picker asks for a detail level; CityStage applies it. */
+export const DETAIL_EVENT = 'city:detail';
+/** The scene's current rung changed (or the city switched mode); the picker re-reads it. */
+export const RUNG_EVENT = 'city:rung';
+
+declare global {
+  interface Window {
+    /** The rung the 3D city is drawing at now, for the detail picker. */
+    __cityRung?: Rung;
+  }
+}
+
+/** The visitor's pinned choice, or 'auto'. */
+export function detailChoice(): DetailChoice {
+  try {
+    const v = localStorage.getItem(PIN_KEY);
+    if (v === 'low' || isRung(v)) return v;
+  } catch {}
+  return 'auto';
+}
+
+/**
+ * Pin a detail level (remembered on this device), or 'auto' to clear the pin.
+ * Drops any ?quality= from the address so a reload keeps the choice.
+ */
+export function pinDetail(choice: DetailChoice) {
+  try {
+    if (choice === 'auto') localStorage.removeItem(PIN_KEY);
+    else localStorage.setItem(PIN_KEY, choice);
+  } catch {}
+  const u = new URL(location.href);
+  if (u.searchParams.has('quality')) {
+    u.searchParams.delete('quality');
+    history.replaceState(history.state, '', u);
+  }
+}
+
 /** The visitor chose the 2D map (from the slow-device offer). */
 export function chooseMap() {
   try {

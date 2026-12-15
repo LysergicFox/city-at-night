@@ -42,6 +42,10 @@ the ground, which stand in for the reflection.
 
 ### Overrides
 
+- The **Detail** button beside the speaker (bottom left; top right on phones)
+  picks Auto, a rung or the 2D map, live and remembered on the device. On
+  Auto it shows the rung the ladder is on now. Use it to see the lower rungs
+  on a fast machine.
 - `?quality=ultra|high|medium|laptop|lean|minimal` pins a rung (no adapting).
   `?quality=laptop` is the way to see the laptop look on a desktop.
 - `?quality=low` forces the 2D map; `?quality=auto` clears any pin.
