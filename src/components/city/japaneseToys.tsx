@@ -110,6 +110,9 @@ function useFloor(onLoft: boolean) {
 
 /* ------------------------------------------------------------ izakaya radio */
 
+/** The kitchen radio's little speaker has no bass below this (Hz). */
+const RADIO_LO = 180;
+
 /** The red kitchen radio (radio_cassette.py): click to change station, then off. */
 export function Radio({ position, rotation, enabled, live }: ToyProps & { live: boolean }) {
   const station = useToy('radio');
@@ -156,9 +159,9 @@ export function Radio({ position, rotation, enabled, live }: ToyProps & { live: 
     ref,
     live && station > 0,
     (ctx, input, noise) => {
-      const spk = speaker(ctx);
+      const spk = speaker(ctx, RADIO_LO);
       spk.output.connect(floor(ctx, input));
-      const player = new Player(ctx, spk.input, noise, STATIONS[station - 1].song, 1.4);
+      const player = new Player(ctx, spk.input, noise, STATIONS[station - 1].song, 1.4, RADIO_LO);
       return () => player.stop();
     },
     [station],

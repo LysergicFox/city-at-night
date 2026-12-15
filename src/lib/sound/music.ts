@@ -48,11 +48,15 @@ export class Voices {
     readonly noise: Noise,
     /** Seconds per 16th step. */
     readonly step: number,
+    /** The lowest frequency the output can play (a small speaker's low cut), 0 for full range. */
+    readonly lo = 0,
   ) {}
 
+  // Attacks are linear: an exponential ramp up from near-silence stays quiet
+  // for most of its time and then jumps, which is a click on every note.
   private env(g: GainNode, t: number, peak: number, attack: number, decay: number) {
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
   }
 
@@ -77,8 +81,8 @@ export class Voices {
       idx.gain.exponentialRampToValueAtTime(f * 0.15, t + 0.5);
       mod.connect(idx).connect(car.frequency);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime((vel * 0.16) / Math.sqrt(notes.length), t + 0.006);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime((vel * 0.16) / Math.sqrt(notes.length), t + 0.006);
       g.gain.exponentialRampToValueAtTime((vel * 0.07) / Math.sqrt(notes.length), t + dur * 0.6);
       g.gain.exponentialRampToValueAtTime(0.0001, end);
       car.connect(g).connect(this.out);
@@ -90,8 +94,8 @@ export class Voices {
     const f = m2f(n);
     const end = t + dur + 0.1;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vel * 0.3, t + 0.01);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vel * 0.3, t + 0.01);
     g.gain.exponentialRampToValueAtTime(vel * 0.16, t + dur * 0.7);
     g.gain.exponentialRampToValueAtTime(0.0001, end);
     const lp = this.ctx.createBiquadFilter();
@@ -166,11 +170,16 @@ export class Voices {
   }
 
   kick(t: number, vel = 0.8) {
-    const o = this.osc('sine', 120, t, t + 0.4);
-    o.frequency.setValueAtTime(130, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    // A small speaker can't play a sub kick: its body is cut and only the
+    // attack gets through, as a pop on every beat. Tune it up into the band.
+    const small = this.lo > 60;
+    const f0 = small ? this.lo * 1.5 : 130;
+    const f1 = small ? this.lo * 0.95 : 42;
+    const o = this.osc('sine', f0, t, t + 0.4);
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + 0.12);
     const g = this.ctx.createGain();
-    this.env(g, t, vel * 0.55, 0.003, 0.32);
+    this.env(g, t, vel * (small ? 0.27 : 0.55), small ? 0.006 : 0.003, small ? 0.22 : 0.32);
     o.connect(g).connect(this.out);
   }
 
@@ -377,6 +386,8 @@ export class Player {
     noise: Noise,
     private song: Song,
     level = 1,
+    /** The speaker's low cut, so the drums can be voiced for it. */
+    lo = 0,
   ) {
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
@@ -385,7 +396,7 @@ export class Player {
     this.gain.gain.value = 0.0001;
     this.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.15);
     tone.connect(this.gain).connect(out);
-    this.voices = new Voices(ctx, tone, noise, 60 / song.bpm / 4);
+    this.voices = new Voices(ctx, tone, noise, 60 / song.bpm / 4, lo);
     this.next = ctx.currentTime + 0.1;
     this.timer = window.setInterval(() => this.tick(), 50);
   }
