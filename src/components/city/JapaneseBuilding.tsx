@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Static } from './Static';
 import { BudgetLight } from './lights';
@@ -10,6 +10,7 @@ import { JA_SANS, JA_SERIF, mulberry32, textTexture } from './textures';
 import { Label } from './Label';
 import { Box, Wall, type V3 } from './primitives';
 import { Prop } from './Prop';
+import { prewarmMaterials, Warm } from './warm';
 import { CherryTree, Chochin, KumikoWall, NeonCloud, Poster } from './JapaneseDecor';
 import { FxOnly, LightBeam, LightPool } from './fx';
 import { playAt, ticket } from '../../lib/sound/sfx';
@@ -60,21 +61,41 @@ interface Props {
   inside: boolean;
 }
 
-/** Cedar planks (Poly Haven, CC0), re-encoded to 512 px WebP. */
+type Cedar = { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture };
+
+/**
+ * Cedar planks (Poly Haven, CC0), re-encoded to 512 px WebP. The walls switch
+ * to them only once they've loaded and the wood shader has compiled in the
+ * background, so the switch doesn't freeze a frame.
+ */
 function useCedar(load: boolean) {
-  return useMemo(() => {
-    if (!load) return null;
+  const [cedar, setCedar] = useState<Cedar | null>(null);
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    if (!load || cedar) return;
+    let live = true;
     const loader = new THREE.TextureLoader();
-    const get = (m: string, srgb: boolean) => {
-      const t = loader.load(url(`textures/cedar_${m}.webp`));
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = 4;
-      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    };
+    const tex = (m: string, srgb: boolean) =>
+      loader.loadAsync(url(`textures/cedar_${m}.webp`)).then((t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 4;
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      });
     // arm = AO/roughness/metalness packed; roughness reads the green channel.
-    return { map: get('diff', true), normalMap: get('nor_gl', false), roughnessMap: get('arm', false) };
-  }, [load]);
+    Promise.all([tex('diff', true), tex('nor_gl', false), tex('arm', false)])
+      .then(async ([map, normalMap, roughnessMap]) => {
+        const c = { map, normalMap, roughnessMap };
+        const { gl, camera, scene } = get();
+        await prewarmMaterials(gl, [new THREE.MeshStandardMaterial(c)], camera, scene);
+        if (live) setCedar(c);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [load, cedar, get]);
+  return cedar;
 }
 
 export function JapaneseBuilding({ block: b, data, showLabel, labelLayer, near, inside }: Props) {
@@ -280,7 +301,11 @@ function Exterior({ data, mats, detail }: { data: JapaneseBuildingData; mats: Ma
       {/* Window planter: a ledge of trailing plants, as on the inspiration balconies */}
       <Box min={[-2.05, 4.32, D]} max={[2.05, 4.48, D + 0.32]} material={mats.trim} />
 
-      {detail && <ExteriorClutter />}
+      {detail && (
+        <Warm>
+          <ExteriorClutter />
+        </Warm>
+      )}
     </group>
   );
 }
@@ -381,7 +406,11 @@ function Izakaya({ data, mats, detail, inside, live }: { data: JapaneseBuildingD
         <LightPool position={[-2.9, 0.015, -2.8]} size={2} scale={[0.5, 1.3]} color={PINK} opacity={0.4} />
       </FxOnly>
 
-      {detail && <IzakayaProps data={data} inside={inside} live={live} />}
+      {detail && (
+        <Warm>
+          <IzakayaProps data={data} inside={inside} live={live} />
+        </Warm>
+      )}
     </group>
   );
 }
@@ -816,7 +845,11 @@ function Loft({ data, mats, detail, inside, live }: { data: JapaneseBuildingData
         </>
       )}
 
-      {detail && <LoftProps enabled={inside} live={live} />}
+      {detail && (
+        <Warm>
+          <LoftProps enabled={inside} live={live} />
+        </Warm>
+      )}
     </group>
   );
 }

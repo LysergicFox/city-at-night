@@ -18,6 +18,7 @@ import {
 import { JA_SANS, JA_SERIF, textTexture } from './textures';
 import { Label } from './Label';
 import { Prop } from './Prop';
+import { Warm } from './warm';
 import { Box, Wall, type V3 } from './primitives';
 import { FxOnly, LightPool } from './fx';
 import { discover } from '../../lib/eggs';
@@ -331,13 +332,13 @@ function Exterior({ mats, detail }: { mats: Mats; detail: boolean }) {
       </FxOnly>
 
       {detail && (
-        <>
+        <Warm>
           {/* Logs and a planter by the door */}
           <Prop src="kinoko/shiitake.glb" position={[-1.45, 0, D + 0.45]} rotation={[0, 0.5, 0]} />
           <Prop src="kinoko/reishi.glb" position={[3.15, 0, D + 0.4]} rotation={[0, -0.4, 0]} />
           <GlowCaps position={[-1.75, 0, D + 0.25]} count={5} />
           <GlowCaps position={[3.3, 0, D + 0.7]} count={4} color={VIOLET} seed={4} />
-        </>
+        </Warm>
       )}
     </group>
   );
@@ -455,7 +456,7 @@ function Apothecary({ data, mats, detail, inside, live }: { data: MushroomData; 
       </FxOnly>
 
       {detail && (
-        <>
+        <Warm>
           <Prop src="kinoko/jar_cabinet.glb" position={CAB} />
           <JarWall3D data={data} enabled={inside} />
           <Puffball position={[CAB[0] + 0.78, 1.0, CAB[2] + 0.05]} enabled={inside} />
@@ -470,7 +471,7 @@ function Apothecary({ data, mats, detail, inside, live }: { data: MushroomData; 
             <Prop src="kinoko/apothecary_jar.glb" />
             <GlassJar r={0.078} h={0.26} />
           </group>
-        </>
+        </Warm>
       )}
     </group>
   );
@@ -1157,7 +1158,7 @@ function Farm({ data, mats, detail, inside }: { data: MushroomData; mats: Mats; 
       </FxOnly>
 
       {detail && (
-        <>
+        <Warm>
           {STATIONS.map((s) => (
             <group key={s.id}>
               <StationSign s={s} />
@@ -1195,7 +1196,7 @@ function Farm({ data, mats, detail, inside }: { data: MushroomData; mats: Mats; 
           <GlowCaps position={[-0.4, FARM_Y, -D + IN + 0.3]} count={6} seed={3} />
           <GlowCaps position={[1.2, FARM_Y, D - IN - 0.3]} count={5} color={VIOLET} seed={5} />
           <FarmAir live={inside} />
-        </>
+        </Warm>
       )}
     </group>
   );

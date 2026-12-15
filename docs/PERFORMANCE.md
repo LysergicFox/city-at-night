@@ -135,7 +135,12 @@ indoors. Only `ultra` reflects the whole city.
    measure while the intro is up (the blur isn't the city's cost). Other
    pages fade the city in over the night-sky backdrop.
 2. Shaders compile in the background (`compileAsync`) before the first frame,
-   instead of freezing the page.
+   instead of freezing the page. They're compiled for the effect composer's
+   buffer (linear, not tone mapped), the variant the frames actually draw.
+   Detail that mounts on the way to a building (its props, the street's
+   props, the izakaya's cedar) goes through `<Warm>` (warm.tsx): mounted
+   hidden, shaders compiled and textures uploaded in the background, then
+   shown, so the first visit doesn't stall the flight in.
 3. The building kit is one packed file.
 
 ## How to check

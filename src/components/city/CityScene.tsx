@@ -24,6 +24,7 @@ import { hash, windowTexture } from './textures';
 import { DenseCity, grimeShader } from './density';
 import { BuildingKit } from './buildingKit';
 import { Prop } from './Prop';
+import { prewarm } from './warm';
 import { Street } from './street';
 import { Sky, type SkyTime } from './sky';
 import { Label } from './Label';
@@ -268,11 +269,14 @@ function FocusFollow({ dof, target }: { dof: React.RefObject<DepthOfFieldEffect 
  * Before the first frame: waits for the first models (up to a few seconds),
  * then compiles every material's shaders with compileAsync, which uses the
  * browser's parallel shader compile where it has one instead of blocking the
- * page. The light count is fixed (lights.tsx), so these are the shaders the
- * frames will use.
+ * page. The light count is fixed (lights.tsx) and prewarm compiles for the
+ * effect composer's buffer (warm.tsx), so these are the shaders the frames
+ * will use.
  */
 function Warmup({ onDone }: { onDone: () => void }) {
   const gl = useThree((s) => s.gl);
+  // Dev only: the renderer, for checking shader and texture counts from the console.
+  if (import.meta.env.DEV) (window as unknown as { __cityGl: THREE.WebGLRenderer }).__cityGl = gl;
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   useEffect(() => {
@@ -289,9 +293,7 @@ function Warmup({ onDone }: { onDone: () => void }) {
       const waited = performance.now() - start;
       if ((quiet >= 3 && waited > 400) || waited > 6000) {
         clearInterval(wait);
-        Promise.race([gl.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 8000))])
-          .catch(() => {})
-          .then(finish);
+        void prewarm(gl, scene, camera, scene).then(finish);
       }
     }, 100);
     return () => {

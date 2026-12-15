@@ -12,6 +12,7 @@ import { Prop } from './Prop';
 import { setPos, sound } from '../../lib/sound/engine';
 import { honk, playAt, vend } from '../../lib/sound/sfx';
 import { discover } from '../../lib/eggs';
+import { Warm } from './warm';
 import { popup, useHotspot, useSoundReady, worldPos } from './toys';
 
 /**
@@ -772,7 +773,7 @@ export function Street({
         </FxOnly>
         {!detail && <LampStandIns lamps={plan.lamps} />}
         {detail && (
-          <>
+          <Warm fallback={<LampStandIns lamps={plan.lamps} />}>
             {plan.lamps.map((l, i) => (
               <Prop key={`l${i}`} src="street/street_lamp.glb" position={[l.x, 0, l.z]} rotation={[0, l.ry, 0]} />
             ))}
@@ -811,7 +812,7 @@ export function Street({
               </Suspense>
             ))}
             <Traffic cx={cx} perLane={high ? 3 : 2} wet={wet} />
-          </>
+          </Warm>
         )}
       </Static>
     </group>
