@@ -3,6 +3,20 @@
 import { site } from '../data/site';
 import { url } from '../lib/url';
 import { EGGS } from '../lib/eggs';
+import { execSync } from 'node:child_process';
+
+// Build string: the commit and the day it was built (the deploy sets GITHUB_SHA).
+const sha = (() => {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'dev';
+  }
+})();
+const built = new Date();
+const BUILD = `${sha} · ${built.toISOString().slice(0, 10)}`;
+const BUILD_TITLE = `Build ${sha}, ${built.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 // The detail picker's choices, best first (src/lib/quality.ts).
 const DETAIL_OPTIONS = [
   { value: 'auto', name: 'Auto', note: 'adjusts to this device' },
@@ -108,6 +122,7 @@ const DETAIL_OPTIONS = [
   </div>
   <p class="egg-toast" role="status" aria-live="polite"></p>
 </div>
+<span class="build" title={BUILD_TITLE}>{BUILD}</span>
 </div>
 <!-- Comparison toggle for the cinematic pass (src/lib/fx.ts); shown only after ?fx has been used. -->
 <button type="button" class="fx-toggle" aria-label="Toggle cinematic effects">
@@ -440,6 +455,18 @@ const DETAIL_OPTIONS = [
     display: none;
     position: relative;
   }
+  /* Which build this is: quiet, beside the buttons. */
+  .build {
+    align-self: center;
+    padding: 0.2rem 0.45rem;
+    border-radius: 0.4rem;
+    background: #0a0812a6;
+    color: #9a92b8;
+    font: 500 0.68rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    user-select: all;
+  }
   :global(html[data-quality='3d']) .eggs {
     display: block;
   }
@@ -688,6 +715,10 @@ const DETAIL_OPTIONS = [
     }
     :global(html[data-quality='low']) .hud-dock {
       right: 0.9rem;
+    }
+    /* No room in the header for the build string. */
+    .build {
+      display: none;
     }
     /* Icon only (the header is narrow); the list hangs from the screen's right edge. */
     .detail-label {
