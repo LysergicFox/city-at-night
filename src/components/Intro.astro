@@ -7,13 +7,6 @@
  * the inline script below, before the first paint.
  */
 
-// The sign's tubes, one span per letter, each with its own power-on moment.
-let seed = 7;
-const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-const tubes = (text: string, from: number, span: number) =>
-  [...text].map((ch, i) => ({ ch, delay: (from + (i / text.length) * span + rnd() * 0.25).toFixed(2) }));
-const WARM = tubes('Welcome to the', 0.05, 0.7);
-const COOL = tubes('CITY', 0.55, 0.6);
 ---
 
 <script is:inline>
@@ -53,14 +46,50 @@ const COOL = tubes('CITY', 0.55, 0.6);
   </div>
 
   <div class="intro-main">
+    <!--
+      The sign: hand-bent glass neon on a metal rack. Each tube is drawn twice
+      from <defs>: a dim glass layer that's always there, and a lit layer that
+      powers on at its own moment (--d). The moon has a bad connection.
+    -->
     <div class="intro-sign" role="img" aria-label="Welcome to the city">
-      <span class="neon-plate" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <span class="neon neon-warm" aria-hidden="true">
-        {WARM.map((t) => (t.ch === ' ' ? ' ' : <span class="tube" style={`--d: ${t.delay}s`}>{t.ch}</span>))}
-      </span>
-      <span class="neon neon-cool" aria-hidden="true">
-        {COOL.map((t, i) => <span class:list={['tube', { 'tube-faulty': i === COOL.length - 1 }]} style={`--d: ${t.delay}s`}>{t.ch}</span>)}
-      </span>
+      <svg class="neon-svg" viewBox="0 0 900 420" aria-hidden="true">
+        <defs>
+          <path id="tube-skyline" d="M36 318 V252 H70 V206 H104 V236 H128 V160 L146 132 L164 160 V236 H188 V220 H214 V264 H238 V318" />
+          <path id="tube-moon" d="M214 58 a42 42 0 1 0 44 62 a33 33 0 1 1 -44 -62 z" />
+          <path id="tube-star" d="M118 78 l4 12 l12 4 l-12 4 l-4 12 l-4 -12 l-12 -4 l12 -4 z" />
+          <path id="tube-swash" d="M318 352 C420 380 600 374 742 336 C786 324 812 330 804 350 C798 366 772 362 776 346" />
+          <text id="tube-welcome" x="300" y="132" transform="rotate(-6 300 132)">Welcome to the</text>
+          <text id="tube-city" x="318" y="300">City</text>
+        </defs>
+
+        <g class="rack">
+          <rect x="18" y="20" width="864" height="9" rx="4.5" />
+          <rect x="18" y="384" width="864" height="9" rx="4.5" />
+          <rect x="70" y="12" width="10" height="392" rx="5" />
+          <rect x="820" y="12" width="10" height="392" rx="5" />
+          <circle cx="75" cy="24.5" r="9" /><circle cx="825" cy="24.5" r="9" />
+          <circle cx="75" cy="388.5" r="9" /><circle cx="825" cy="388.5" r="9" />
+          <path class="cable" d="M825 394 C830 440 760 446 700 470" />
+          <path class="clip" d="M140 30 V128 M520 30 V96 M700 30 V150 M300 384 V350 M640 384 V352" />
+        </g>
+
+        <g class="glass">
+          <use href="#tube-skyline" /><use href="#tube-moon" /><use href="#tube-star" /><use href="#tube-swash" />
+          <use href="#tube-welcome" class="script small" /><use href="#tube-city" class="script big" />
+        </g>
+
+        <g class="lit t-cyan" style="--d: 0.1s"><use href="#tube-skyline" class="edge" /><use href="#tube-skyline" class="core" /></g>
+        <g class="lit t-gold tube-faulty" style="--d: 0.45s"><use href="#tube-moon" class="edge" /><use href="#tube-moon" class="core" /></g>
+        <g class="lit t-gold" style="--d: 0.6s"><use href="#tube-star" class="edge" /><use href="#tube-star" class="core" /></g>
+        <g class="lit t-cyan" style="--d: 0.8s"><use href="#tube-welcome" class="script small" /></g>
+        <g class="lit t-pink" style="--d: 1.1s"><use href="#tube-city" class="script big" /></g>
+        <g class="lit t-pink" style="--d: 1.45s"><use href="#tube-swash" class="edge" /><use href="#tube-swash" class="core" /></g>
+
+        <g class="electrodes">
+          <rect x="30" y="314" width="12" height="18" rx="3" /><rect x="232" y="314" width="12" height="18" rx="3" />
+          <rect x="310" y="345" width="16" height="13" rx="3" transform="rotate(14 318 352)" />
+        </g>
+      </svg>
     </div>
     <p class="intro-status" aria-live="polite"></p>
     <div class="intro-buttons">
@@ -303,35 +332,29 @@ const COOL = tubes('CITY', 0.55, 0.6);
     pointer-events: none;
   }
   /*
-   * The sign: LED neon flex on a clear acrylic plate. Each letter is a tube
-   * with a pale core, a saturated edge and a wide glow; unlit tubes still show
-   * faintly. Tubes power on one by one; the Y has a bad connection (sparks()).
+   * The sign: hand-bent glass neon on a metal rack (see the markup). Lit
+   * groups glow with stacked drop-shadows in their tube's colour.
    */
   .intro-sign {
     position: relative;
-    display: grid;
-    justify-items: center;
-    padding: clamp(1rem, 3vw, 1.8rem) clamp(1.4rem, 5vw, 3.2rem) clamp(0.6rem, 2vw, 1.2rem);
+    width: min(92vw, 860px);
     opacity: 0;
     transition: opacity 0.4s ease;
   }
-  .intro[data-stage='sign'] .intro-sign,
-  .intro[data-stage='buttons'] .intro-sign,
-  .intro[data-stage='entering'] .intro-sign,
-  .intro[data-stage='leaving'] .intro-sign {
+  .intro:not([data-stage='best']) .intro-sign {
     opacity: 1;
   }
   /* Light thrown onto the wall behind. */
   .intro-sign::before {
     content: '';
     position: absolute;
-    inset: -40% -25%;
-    z-index: -2;
+    inset: -30% -15%;
+    z-index: -1;
     background:
-      radial-gradient(ellipse 45% 35% at 50% 35%, #ffc85733, transparent 70%),
-      radial-gradient(ellipse 50% 40% at 50% 70%, #3d8bff38, transparent 70%);
+      radial-gradient(ellipse 30% 40% at 22% 55%, #46e8ff2e, transparent 70%),
+      radial-gradient(ellipse 45% 45% at 62% 62%, #ff3ea533, transparent 70%);
     opacity: 0;
-    transition: opacity 1.2s ease 0.6s;
+    transition: opacity 1.2s ease 0.9s;
     pointer-events: none;
   }
   .intro:not([data-stage='best']) .intro-sign::before {
@@ -340,109 +363,114 @@ const COOL = tubes('CITY', 0.55, 0.6);
   .intro.intro-skipped .intro-sign::before {
     transition-delay: 0s;
   }
-  /* The clear backing plate, with its mounting holes. */
-  .neon-plate {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: 2.2rem;
-    background: linear-gradient(160deg, #ffffff0d, #ffffff03 40%, #ffffff08);
-    border: 1px solid #ffffff1f;
-    box-shadow:
-      inset 0 1px 0 #ffffff26,
-      0 10px 30px #0006;
-  }
-  .neon-plate i {
-    position: absolute;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    border: 1px solid #ffffff40;
-    background: #ffffff10;
-  }
-  .neon-plate i:nth-child(1) { top: 0.7rem; left: 0.9rem; }
-  .neon-plate i:nth-child(2) { top: 0.7rem; right: 0.9rem; }
-  .neon-plate i:nth-child(3) { bottom: 0.7rem; left: 0.9rem; }
-  .neon-plate i:nth-child(4) { bottom: 0.7rem; right: 0.9rem; }
-
-  .neon {
+  .neon-svg {
     display: block;
-    white-space: pre;
-    line-height: 1.05;
+    width: 100%;
+    height: auto;
+    overflow: visible;
   }
-  .neon-warm {
-    --core: #fff4cf;
-    --edge: #ffb627;
-    --glow: #ffc857;
-    font: 400 clamp(1.5rem, 5.2vw, 3.1rem) 'Segoe Script', 'Snell Roundhand', 'Brush Script MT', cursive;
-    transform: rotate(-4deg) translateX(-6%);
+  .neon-svg .script {
+    font-family: 'Segoe Script', 'Snell Roundhand', 'Brush Script MT', cursive;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke-linejoin: round;
   }
-  .neon-cool {
-    --core: #eef4ff;
-    --edge: #6aa2ff;
-    --glow: #3d8bff;
-    margin-top: 0.1em;
-    font: 500 clamp(3.4rem, 14vw, 8.5rem) 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
-    letter-spacing: 0.12em;
-    padding-left: 0.12em;
+  .neon-svg .small {
+    font-size: 62px;
   }
-  .tube {
-    display: inline-block;
-    color: #ffffff1c;
-    -webkit-text-stroke: 1px #ffffff14;
-    transition:
-      color 0.08s,
-      text-shadow 0.08s;
+  .neon-svg .big {
+    font-size: 190px;
   }
-  .tube.lit,
-  .intro.intro-skipped .tube,
-  .intro[data-stage='buttons'] .tube,
-  .intro[data-stage='entering'] .tube,
-  .intro[data-stage='leaving'] .tube {
-    color: var(--core);
-    -webkit-text-stroke: 1.2px var(--edge);
-    text-shadow:
-      0 0 1px var(--core),
-      0 0 4px var(--edge),
-      0 0 10px var(--glow),
-      0 0 22px var(--glow),
-      0 0 46px var(--glow),
-      0 0 80px color-mix(in srgb, var(--glow) 55%, transparent);
+  /* The metal rack, brackets and clips. */
+  .rack {
+    fill: #2b2834;
+    stroke: #4a4658;
+    stroke-width: 1.5;
+  }
+  .rack .cable {
+    fill: none;
+    stroke: #1b1a22;
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .rack .clip {
+    fill: none;
+    stroke: #3a3746;
+    stroke-width: 3;
+  }
+  .electrodes {
+    fill: #17151d;
+    stroke: #3d3a48;
+    stroke-width: 1.5;
+  }
+  /* Unlit glass: always faintly there. */
+  .glass {
+    fill: none;
+    stroke: #ffffff1f;
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .glass .script {
+    fill: #ffffff10;
+    stroke: #ffffff1a;
+    stroke-width: 3;
+  }
+  /* Lit tubes. */
+  .t-cyan { --c: #46e8ff; --core: #eafdff; }
+  .t-pink { --c: #ff3ea5; --core: #ffe6f4; }
+  .t-gold { --c: #ffc857; --core: #fff5d6; }
+  .lit {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    filter: drop-shadow(0 0 3px var(--c)) drop-shadow(0 0 10px var(--c)) drop-shadow(0 0 26px var(--c));
+  }
+  .lit .edge {
+    stroke: var(--c);
+    stroke-width: 8;
+  }
+  .lit .core {
+    stroke: var(--core);
+    stroke-width: 3.2;
+  }
+  .lit .script {
+    fill: var(--core);
+    stroke: var(--c);
+    stroke-width: 3.5;
+  }
+  .intro.intro-skipped .lit,
+  .intro[data-stage='buttons'] .lit,
+  .intro[data-stage='entering'] .lit,
+  .intro[data-stage='leaving'] .lit {
+    opacity: 1;
   }
   /* Power-on: each tube stutters on at its own moment. */
-  .intro[data-stage='sign']:not(.intro-skipped) .tube {
-    animation: tube-on 0.55s steps(1, end) var(--d) forwards;
+  .intro[data-stage='sign']:not(.intro-skipped) .lit {
+    animation: tube-on 0.6s steps(1, end) var(--d) forwards;
   }
   @keyframes tube-on {
-    0% { color: var(--core); -webkit-text-stroke: 1.2px var(--edge); text-shadow: 0 0 4px var(--edge), 0 0 14px var(--glow); }
-    18% { color: #ffffff1c; -webkit-text-stroke: 1px #ffffff14; text-shadow: none; }
-    34% { color: var(--core); -webkit-text-stroke: 1.2px var(--edge); text-shadow: 0 0 4px var(--edge), 0 0 22px var(--glow); }
-    48% { color: #ffffff30; -webkit-text-stroke: 1px #ffffff14; text-shadow: none; }
-    62%, 100% {
-      color: var(--core);
-      -webkit-text-stroke: 1.2px var(--edge);
-      text-shadow:
-        0 0 1px var(--core),
-        0 0 4px var(--edge),
-        0 0 10px var(--glow),
-        0 0 22px var(--glow),
-        0 0 46px var(--glow),
-        0 0 80px color-mix(in srgb, var(--glow) 55%, transparent);
-    }
+    0% { opacity: 0.7; }
+    16% { opacity: 0; }
+    30% { opacity: 0.9; }
+    44% { opacity: 0.1; }
+    58%, 100% { opacity: 1; }
   }
   /* The bad connection: a stutter, now and then (with sparks). */
-  .intro .tube.tube-faulty.fault {
-    animation: tube-fault 0.5s steps(1, end);
+  .intro .lit.tube-faulty.fault {
+    animation: tube-fault 0.55s steps(1, end);
   }
   @keyframes tube-fault {
-    0% { color: #ffffff22; -webkit-text-stroke: 1px #ffffff14; text-shadow: none; }
-    14% { color: var(--core); text-shadow: 0 0 6px var(--edge), 0 0 30px var(--glow); }
-    26% { color: #ffffff22; text-shadow: none; }
-    40% { color: var(--core); text-shadow: 0 0 6px var(--edge), 0 0 30px var(--glow); }
-    52% { color: #ffffff30; text-shadow: none; }
+    0% { opacity: 0.05; }
+    14% { opacity: 1; }
+    26% { opacity: 0.1; }
+    40% { opacity: 0.85; }
+    52% { opacity: 0; }
+    68%, 100% { opacity: 1; }
   }
   /* The power surge on Enter, in step with the stinger's stutters. */
-  .intro[data-stage='entering'] .neon {
+  .intro[data-stage='entering'] .neon-svg {
     animation: intro-surge 0.75s linear 0.3s;
   }
   @keyframes intro-surge {
