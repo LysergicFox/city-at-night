@@ -1,0 +1,26 @@
+{
+  "anime": {
+    "calls": 942,
+    "triangles": 204855,
+    "programs": 37,
+    "textures": 114,
+    "geometries": 474,
+    "frameMs": 2.72
+  },
+  "current": {
+    "calls": 535,
+    "triangles": 129728,
+    "programs": 35,
+    "textures": 124,
+    "geometries": 474,
+    "frameMs": 3.29
+  },
+  "painterly": {
+    "calls": 985,
+    "triangles": 205152,
+    "programs": 45,
+    "textures": 127,
+    "geometries": 482,
+    "frameMs": 5.16
+  }
+}

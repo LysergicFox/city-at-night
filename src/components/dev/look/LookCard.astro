@@ -1,0 +1,680 @@
+---
+/**
+ * Info-card mockups (dev only): what opens when you click a shop's sign.
+ * Same job entry, three treatments:
+ *   paper  an in-world receipt from the shop's till (each building prints its own kind:
+ *          flyer for a project shop, menu for the tea house)
+ *   neon   the intro sign's bent-glass neon on a metal rack
+ *   clean  a plain, readable panel
+ */
+interface Props {
+  job: { role: string; org: string; start: string; end: string; summary: string; skills: string[] };
+  variant: 'paper' | 'neon' | 'clean' | 'flyer' | 'menu';
+}
+const { job, variant } = Astro.props;
+// The placeholder entry has no skills yet: stand-ins so the layout shows.
+const skills = job.skills.length ? job.skills : ['Skill one', 'Skill two', 'Skill three', 'Skill four'];
+const years = (Number.parseInt(job.end) || new Date().getFullYear()) - Number.parseInt(job.start);
+const span = `${job.start}–${job.end}`;
+---
+
+{
+  variant === 'paper' && (
+    <article class="card paper" data-card="paper" aria-label={`${job.role} at ${job.org}`}>
+      <div class="paper-body">
+        <header>
+          <p class="p-shop">{job.org.toUpperCase()}</p>
+          <p class="p-ja">商店 · 夜町通り 2丁目</p>
+          <p class="p-meta">
+            <span>REG 01</span>
+            <span>{span}</span>
+          </p>
+        </header>
+        <hr />
+        <p class="p-label">ITEM</p>
+        <p class="p-row">
+          <span>1 × {job.role}</span>
+          <span>{years} yr</span>
+        </p>
+        <p class="p-note">{job.summary}</p>
+        <hr />
+        <p class="p-label">INCLUDES</p>
+        {
+          skills.map((s) => (
+            <p class="p-row p-dots">
+              <span>{s}</span>
+              <span>✓</span>
+            </p>
+          ))
+        }
+        <hr class="double" />
+        <p class="p-row p-total">
+          <span>TOTAL</span>
+          <span>
+            {years} YEARS
+          </span>
+        </p>
+        <div class="p-barcode" aria-hidden="true" />
+        <p class="p-thanks">ありがとう · come again ★</p>
+        <a class="p-link" href="#">Full story →</a>
+        <span class="p-stamp" aria-hidden="true">済</span>
+      </div>
+    </article>
+  )
+}
+
+{
+  variant === 'neon' && (
+    <article class="card neon" data-card="neon" aria-label={`${job.role} at ${job.org}`}>
+      <span class="bolt b1" />
+      <span class="bolt b2" />
+      <span class="bolt b3" />
+      <span class="bolt b4" />
+      <p class="n-kicker">
+        <span class="n-dot" /> NOW SHOWING · {span}
+      </p>
+      <h2 class="n-org">{job.org}</h2>
+      <p class="n-role">{job.role}</p>
+      <div class="n-tube" aria-hidden="true" />
+      <p class="n-summary">{job.summary}</p>
+      <ul class="n-skills">
+        {skills.map((s) => (
+          <li>{s}</li>
+        ))}
+      </ul>
+      <div class="n-buttons">
+        <a href="#" class="n-btn n-primary">
+          Step inside
+        </a>
+        <a href="#" class="n-btn">
+          Close
+        </a>
+      </div>
+    </article>
+  )
+}
+
+{
+  variant === 'clean' && (
+    <article class="card clean" data-card="clean" aria-label={`${job.role} at ${job.org}`}>
+      <div class="c-accent" aria-hidden="true" />
+      <button class="c-close" type="button" aria-label="Close">
+        ×
+      </button>
+      <p class="c-kicker">Work · Main Street</p>
+      <h2 class="c-role">{job.role}</h2>
+      <p class="c-org">
+        {job.org} <span>·</span> {span}
+      </p>
+      <p class="c-summary">{job.summary}</p>
+      <p class="c-label">Skills</p>
+      <ul class="c-skills">
+        {skills.map((s) => (
+          <li>{s}</li>
+        ))}
+      </ul>
+      <div class="c-buttons">
+        <a href="#" class="c-btn c-primary">
+          Read the full story
+        </a>
+        <a href="#" class="c-btn">
+          Résumé PDF
+        </a>
+      </div>
+    </article>
+  )
+}
+
+{
+  variant === 'flyer' && (
+    <article class="card flyer" data-card="flyer" aria-label={`${job.role} at ${job.org}`}>
+      <span class="tape t1" />
+      <span class="tape t2" />
+      <p class="f-kicker">★ GRAND OPENING · 開店 ★</p>
+      <h2 class="f-org">{job.org}</h2>
+      <p class="f-role">{job.role}</p>
+      <div class="f-burst">
+        <span>{job.start}</span>
+        <small>to</small>
+        <span>{job.end}</span>
+      </div>
+      <p class="f-summary">{job.summary}</p>
+      <ul class="f-skills">
+        {skills.map((s) => (
+          <li>{s}</li>
+        ))}
+      </ul>
+      <div class="f-tabs" aria-hidden="true">
+        {Array.from({ length: 6 }, () => (
+          <span>Full story →</span>
+        ))}
+      </div>
+    </article>
+  )
+}
+
+{
+  variant === 'menu' && (
+    <article class="card menu" data-card="menu" aria-label={`${job.role} at ${job.org}`}>
+      <p class="m-head">お品書き</p>
+      <p class="m-sub">{job.org} · today's menu</p>
+      <p class="m-row m-main">
+        <span>{job.role}</span>
+        <span>{span}</span>
+      </p>
+      <p class="m-note">{job.summary}</p>
+      <p class="m-section">一品 · sides</p>
+      {skills.map((s) => (
+        <p class="m-row">
+          <span>{s}</span>
+          <span>◎</span>
+        </p>
+      ))}
+      <p class="m-foot">Ask the shopkeeper for the full story →</p>
+      <span class="m-stamp" aria-hidden="true">月見</span>
+    </article>
+  )
+}
+
+<style>
+  .card {
+    box-sizing: border-box;
+    width: 380px;
+    position: relative;
+  }
+
+  /* ------------------------------------------------ 1. paper receipt */
+  .paper {
+    width: 330px;
+    transform: rotate(-2.2deg);
+    filter: drop-shadow(0 18px 28px #0a031acc) drop-shadow(0 0 40px #ffb07044);
+  }
+  .paper-body {
+    position: relative;
+    padding: 30px 26px 34px;
+    color: #2d2230;
+    font: 500 13.5px/1.45 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+    background:
+      radial-gradient(ellipse at 30% 10%, #fffdf6, transparent 60%),
+      linear-gradient(175deg, #fff8ea, #f3e6cf 70%, #ead8bb);
+    /* Torn top and bottom edges. */
+    --tooth: 9px;
+    -webkit-mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x;
+    mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x;
+  }
+  /* A faint thermal-paper fold. */
+  .paper-body::after {
+    content: '';
+    position: absolute;
+    inset: 46% 0 auto;
+    height: 18px;
+    background: linear-gradient(#0000, #00000010, #0000);
+    pointer-events: none;
+  }
+  .paper header {
+    text-align: center;
+  }
+  .paper p {
+    margin: 0;
+  }
+  .p-shop {
+    font: 800 22px/1.1 'Cascadia Mono', ui-monospace, monospace;
+    letter-spacing: 0.12em;
+  }
+  .p-ja {
+    margin-top: 4px !important;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: #6b5560;
+  }
+  .p-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px !important;
+    font-size: 11.5px;
+    color: #6b5560;
+  }
+  .paper hr {
+    border: 0;
+    border-top: 2px dashed #2d223066;
+    margin: 12px 0;
+  }
+  .paper hr.double {
+    border-top: 4px double #2d2230aa;
+  }
+  .p-label {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: #8a6f78;
+    margin-bottom: 4px !important;
+  }
+  .p-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .p-dots span:first-child {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .p-dots span:first-child::after {
+    content: ' ..........................................';
+    color: #2d223055;
+  }
+  .p-note {
+    margin: 6px 0 0 14px !important;
+    font-size: 12.5px;
+    color: #4a3a46;
+  }
+  .p-total {
+    font-weight: 800;
+    font-size: 17px;
+  }
+  .p-barcode {
+    height: 38px;
+    margin: 16px 10px 8px;
+    background: repeating-linear-gradient(90deg, #2d2230 0 2px, #0000 2px 4px, #2d2230 4px 7px, #0000 7px 8px, #2d2230 8px 9px, #0000 9px 12px);
+  }
+  .p-thanks {
+    text-align: center;
+    font-size: 12px;
+    color: #6b5560;
+  }
+  .p-link {
+    display: block;
+    margin-top: 12px;
+    text-align: center;
+    color: #a3182e;
+    font-weight: 800;
+    text-decoration: none;
+    letter-spacing: 0.06em;
+  }
+  .p-stamp {
+    position: absolute;
+    right: 20px;
+    bottom: 104px;
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border: 3px solid #d6283ccc;
+    border-radius: 50%;
+    color: #d6283ccc;
+    font: 800 28px/1 'Yu Mincho', serif;
+    transform: rotate(14deg);
+    mix-blend-mode: multiply;
+  }
+
+  /* ------------------------------------------------ 2. neon rack */
+  .neon {
+    padding: 34px 34px 30px;
+    color: #e8defa;
+    font: 400 15px/1.55 var(--font-body);
+    background:
+      linear-gradient(#ffffff08, #0000 30%),
+      linear-gradient(160deg, #17131f, #0c0a12);
+    border-radius: 14px;
+    border: 9px solid #2b2834;
+    outline: 1.5px solid #4a4658;
+    outline-offset: -1px;
+    box-shadow:
+      0 0 0 1.5px #4a4658 inset,
+      0 0 26px #46e8ff55,
+      0 0 70px #ff3ea533,
+      0 24px 50px #000c;
+  }
+  .bolt {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #6a6578, #2b2834);
+    border: 1.5px solid #4a4658;
+  }
+  .b1 { left: -12px; top: -12px; }
+  .b2 { right: -12px; top: -12px; }
+  .b3 { left: -12px; bottom: -12px; }
+  .b4 { right: -12px; bottom: -12px; }
+  .n-kicker {
+    margin: 0 0 6px;
+    font: 600 11px/1 var(--font-display);
+    letter-spacing: 0.22em;
+    color: #ffc857;
+    text-shadow: 0 0 6px #ffc857, 0 0 18px #ff9d2e88;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .n-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fff5d6;
+    box-shadow: 0 0 6px #ffc857, 0 0 14px #ffc857;
+    animation: n-blink 2.6s steps(1, end) infinite;
+  }
+  @keyframes n-blink {
+    0%, 70% { opacity: 1; }
+    74% { opacity: 0.1; }
+    78% { opacity: 1; }
+  }
+  .n-org {
+    margin: 0;
+    font: 700 44px/1.1 'Segoe Script', 'Snell Roundhand', 'Brush Script MT', cursive;
+    color: #ffe6f4;
+    -webkit-text-stroke: 1.5px #ff3ea5;
+    text-shadow: 0 0 3px #ff3ea5, 0 0 10px #ff3ea5, 0 0 26px #ff3ea5;
+  }
+  .n-role {
+    margin: 4px 0 0;
+    font: 600 15px/1.3 var(--font-display);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #eafdff;
+    text-shadow: 0 0 4px #46e8ff, 0 0 14px #46e8ff;
+  }
+  .n-tube {
+    height: 4px;
+    margin: 18px 0 16px;
+    border-radius: 4px;
+    background: #eafdff;
+    box-shadow: 0 0 4px #46e8ff, 0 0 12px #46e8ff, 0 0 26px #46e8ff;
+  }
+  .n-summary {
+    margin: 0 0 16px;
+    color: #d6cbea;
+  }
+  .n-skills {
+    list-style: none;
+    margin: 0 0 22px;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .n-skills li {
+    padding: 5px 11px;
+    font: 600 11px/1 var(--font-display);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #ffe6f4;
+    border: 1.5px solid #ff3ea5;
+    border-radius: 999px;
+    box-shadow: 0 0 8px #ff3ea566, inset 0 0 8px #ff3ea533;
+  }
+  .n-buttons {
+    display: flex;
+    gap: 10px;
+  }
+  .n-btn {
+    padding: 11px 18px;
+    font: 600 12px/1 var(--font-display);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: #cfc6e8;
+    border: 1.5px solid #ffffff33;
+    border-radius: 999px;
+  }
+  .n-primary {
+    color: #eafdff;
+    border-color: #46e8ff;
+    box-shadow: 0 0 10px #46e8ff88, inset 0 0 10px #46e8ff44;
+    text-shadow: 0 0 6px #46e8ff;
+  }
+
+  /* ------------------------------------------------ 3. clean panel */
+  .clean {
+    width: 400px;
+    padding: 30px 32px 28px;
+    color: #1d1828;
+    font: 400 15.5px/1.6 var(--font-body);
+    background: #fbf8fdee;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-radius: 18px;
+    box-shadow: 0 24px 60px #0a031a99, 0 0 0 1px #ffffff80 inset;
+    overflow: hidden;
+  }
+  .c-accent {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 6px;
+    background: linear-gradient(90deg, #ffb347, #ff7ab8);
+  }
+  .c-close {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 50%;
+    background: #ece6f3;
+    color: #4a4058;
+    font: 400 20px/1 var(--font-body);
+    cursor: pointer;
+  }
+  .c-kicker {
+    margin: 0 0 6px;
+    font: 600 12px/1 var(--font-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #b5651d;
+  }
+  .c-role {
+    margin: 0;
+    font: 700 28px/1.2 var(--font-body);
+    letter-spacing: -0.01em;
+  }
+  .c-org {
+    margin: 4px 0 16px;
+    color: #5e5670;
+    font-weight: 500;
+  }
+  .c-org span {
+    color: #b4aac4;
+  }
+  .c-summary {
+    margin: 0 0 18px;
+  }
+  .c-label {
+    margin: 0 0 8px;
+    font: 600 12px/1 var(--font-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #7a7090;
+  }
+  .c-skills {
+    list-style: none;
+    margin: 0 0 24px;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .c-skills li {
+    padding: 4px 10px;
+    font-size: 13.5px;
+    background: #f1ebf7;
+    border-radius: 6px;
+    color: #3b3350;
+  }
+  .c-buttons {
+    display: flex;
+    gap: 10px;
+  }
+  .c-btn {
+    padding: 10px 16px;
+    border-radius: 10px;
+    font: 600 14px/1 var(--font-body);
+    text-decoration: none;
+    color: #3b3350;
+    background: #ece6f3;
+  }
+  .c-primary {
+    color: #fff;
+    background: #2a1d4a;
+  }
+
+  /* ------------------------------------------------ paper family: flyer (project shops) */
+  .flyer {
+    width: 330px;
+    padding: 34px 28px 0;
+    transform: rotate(1.8deg);
+    color: #2a1640;
+    font: 500 14px/1.45 var(--font-body);
+    background:
+      radial-gradient(circle at 80% 18%, #ffffff55, transparent 40%),
+      linear-gradient(160deg, #ffe45c, #ffc93c);
+    box-shadow: 0 18px 30px #0a031acc;
+  }
+  .tape {
+    position: absolute;
+    width: 86px;
+    height: 26px;
+    background: #ffffff88;
+    box-shadow: 0 1px 3px #0003;
+  }
+  .t1 { left: -18px; top: 10px; transform: rotate(-32deg); }
+  .t2 { right: -18px; top: 10px; transform: rotate(32deg); }
+  .f-kicker {
+    margin: 0;
+    font: 800 12px/1 var(--font-body);
+    letter-spacing: 0.14em;
+    color: #e0245e;
+  }
+  .f-org {
+    margin: 8px 0 0;
+    font: 900 46px/0.95 var(--font-body);
+    letter-spacing: -0.03em;
+    color: #e0245e;
+    text-transform: uppercase;
+    text-shadow: 3px 3px 0 #2a1640;
+  }
+  .f-role {
+    margin: 8px 0 0;
+    font: 800 18px/1.2 var(--font-body);
+  }
+  .f-burst {
+    position: absolute;
+    right: 18px;
+    top: 112px;
+    width: 92px;
+    height: 92px;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    color: #fff;
+    font: 900 17px/1 var(--font-body);
+    background: #2a1640;
+    clip-path: polygon(50% 0, 61% 18%, 82% 10%, 80% 32%, 100% 42%, 84% 58%, 94% 79%, 72% 80%, 64% 100%, 50% 86%, 36% 100%, 28% 80%, 6% 79%, 16% 58%, 0 42%, 20% 32%, 18% 10%, 39% 18%);
+    transform: rotate(-10deg);
+  }
+  .f-burst small {
+    font-size: 10px;
+    opacity: 0.8;
+  }
+  .f-summary {
+    margin: 64px 0 12px;
+    max-width: 290px;
+  }
+  .f-skills {
+    margin: 0 0 18px;
+    padding-left: 18px;
+    font-weight: 700;
+  }
+  .f-tabs {
+    display: flex;
+    margin: 0 -28px;
+    border-top: 2px dashed #2a164088;
+  }
+  .f-tabs span {
+    flex: 1;
+    padding: 10px 0 12px;
+    writing-mode: vertical-rl;
+    font: 700 10px/1 var(--font-body);
+    text-align: center;
+    border-left: 1px dashed #2a164066;
+    height: 74px;
+  }
+  .f-tabs span:nth-child(3) {
+    transform: translateY(6px) rotate(4deg);
+  }
+
+  /* ------------------------------------------------ paper family: menu (tea house) */
+  .menu {
+    width: 300px;
+    padding: 26px 26px 30px;
+    color: #2b1a14;
+    font: 500 14px/1.5 'Yu Mincho', 'Hiragino Mincho ProN', Georgia, serif;
+    background:
+      repeating-linear-gradient(90deg, #0000 0 3px, #7a5a3a08 3px 4px),
+      linear-gradient(#f6ecd8, #eadbbd);
+    border-top: 22px solid #4a2a1a;
+    border-bottom: 10px solid #4a2a1a;
+    box-shadow: 0 18px 30px #0a031acc, 0 0 40px #ffb07033;
+    transform: rotate(-1deg);
+  }
+  .menu p {
+    margin: 0;
+  }
+  .m-head {
+    text-align: center;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 0.3em;
+  }
+  .m-sub {
+    text-align: center;
+    font-size: 12px;
+    color: #7a5a48;
+    margin-bottom: 14px !important;
+    font-style: italic;
+  }
+  .m-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px dotted #2b1a1466;
+    padding: 4px 0;
+  }
+  .m-main {
+    font-size: 17px;
+    font-weight: 800;
+  }
+  .m-note {
+    margin: 6px 0 14px !important;
+    font-size: 13px;
+    color: #5a4030;
+  }
+  .m-section {
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    color: #a3182e;
+    margin-bottom: 2px !important;
+  }
+  .m-foot {
+    margin-top: 16px !important;
+    font-size: 13px;
+    color: #a3182e;
+    font-weight: 700;
+  }
+  .m-stamp {
+    position: absolute;
+    right: 16px;
+    top: 18px;
+    padding: 6px 4px;
+    writing-mode: vertical-rl;
+    border: 2.5px solid #d6283ccc;
+    border-radius: 6px;
+    color: #d6283ccc;
+    font: 800 15px/1 'Yu Mincho', serif;
+    transform: rotate(8deg);
+  }
+</style>
