@@ -174,6 +174,44 @@ Real, shareable routes — each is a crawlable HTML page and, when 3D is active,
 - Guide character that leads the tour
 - Hackable terminal in the alley (`ls`, `cat resume.txt`, `lights off`, `rain on`)
 
+## 12a. Direction revision (2026-12-19)
+
+A grill-me session on "it's cool but not quite right". Where this section conflicts with earlier sections, this section wins.
+
+**Diagnosis.** The biggest problem is how visitors move through the city (on-rails scroll). The second is mood. The `Inspiration/` images are cozy, lush, cute-anime Japan (blossoms, vines, paper lanterns, pink/violet glow), while the build followed a gritty industrial cyberpunk brief. The target is **both**: a cyberpunk city with that cozy, lived-in, cute-anime warmth.
+
+**Keep and build around:** the intro neon sign and the isometric overview (the favourites). Interiors and street level are fine.
+
+### Navigation (the top fix)
+- **Scroll stays, with more agency.** Fallbacks if it doesn't land: point-and-click fixed scenes, or a poke-able diorama.
+- **Stop points everywhere:** scroll snaps and pauses at each storefront, job, project and interior station.
+- **360° drag-to-look everywhere, interiors included.** Click-and-drag turns the camera all the way around. On release the view **stays** where it was left, so you can click objects there. When scrolling resumes, the camera eases back to face the direction of travel.
+- **Phones:** while moving, swipes only scroll. Once snapped to a stop, any drag looks around until you swipe forward to move on. Tap interacts.
+- **Content at stops:** a short in-world sign says what the place is; clicking it opens a full card or page. Card style is chosen from mockups.
+- **Recruiter fast path:** all three. An always-on HUD (name, role, résumé PDF, contact), an overview readable at a glance, and a plain "just the résumé" exit near the intro or top.
+
+### Mood and world
+- **Render style:** undecided. Render the same scene in 2–3 styles (illustrated/anime with ink outlines, the current realistic light, a painterly middle) and pick from those.
+- **Add:** blossoms and greenery (cherry trees, falling petals, vines, potted plants; this overturns the "avoid organics" rule), many more lanterns with warm light, a pink/violet sky with a big moon, and vertical clutter (stairs, balconies, AC units, pipes, cables, stacked signs).
+- **Alive and busy in a cute anime way:** chibi townsfolk, animals, a shopkeeper at every counter, and ambient motion (steam, laundry, petals, drones, traffic). Characters are either 2D sprites in 3D or low-poly 3D chibis, decided from the samples. A performance pass is needed before or alongside this (to be discussed).
+- **Themed hero buildings:** no generic kit boxes. Kinoko-dō looks mystical, as if it belongs in a swamp. The Japanese building is a tea house, dojo or similar.
+- **Job and project buildings:** a mix. Each is a playful shop for what was done there (security → locksmith, mobile → phone stall), flavoured by an invented take on the company. No real logos.
+- **Districts:** front-yard pockets now (pond, moss and fog around the mushroom house; gate, stone lanterns and blossom tree at the tea house). Later, side streets gradually turn into full mini-biomes.
+- **Existing art:** once a render style is picked, restyle the izakaya, the loft, the street props and the building kit to it. Less rust and fewer hazard decals, softer shapes, warmer colours.
+- **Music:** only from in-world sources (radio, jukebox, shop speakers) for now. A toggleable lo-fi soundtrack is possible later.
+
+### Sample picks (2026-12-19, same day)
+From the samples on branch `claude/style-samples-edce77` (`samples/`, dev routes `/dev/look/*`):
+- **Render style: A, illustrated/anime.** Cel shading, ink outlines, bloom, fine grain. Closest to `Inspiration/` and the cheapest of the three to render. About 400 of its draw calls were moon shadows that can be dropped. The baked grime on existing art fights flat shading, so the restyle strips it.
+- **Characters: 2D anime sprites** standing in the 3D world, one draw call each. With 360° look they face the camera, so they can read as flat from some angles.
+- **Info cards: neon,** built from the intro sign's bent-glass tubes and metal rack. Watch readability: glowing paragraphs tire the eyes, so keep body text plain.
+- **360° look: dress both sides.** Turning round at any stop must show a finished street or room, never bare ground or sky. Each stop's far side gets built.
+
+Navigation rework (stop points, drag-look, phone rules) is on branch `claude/nav-rework-e927f6`. Known gap: on phones the text panel still hides the city at stops partway through a section, until the sign-plus-card design replaces the panel.
+
+### Order
+In parallel: (1) the navigation rework, which doesn't depend on looks; (2) style samples: 2–3 render styles of one scene including blossoms and lanterns, one sprite character next to one 3D chibi, and 2–3 info-card mockups. After the samples: themed hero exteriors, restyle the existing art, add life, then performance.
+
 ## 13. Open questions
 
 - Exact project list for v1 (one per district).
