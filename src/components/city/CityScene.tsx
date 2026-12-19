@@ -31,7 +31,19 @@ import { Label } from './Label';
 import { JapaneseBuilding } from './JapaneseBuilding';
 import { KINOKO_STAIRWELL, KinokoBuilding } from './KinokoBuilding';
 import { NightMarket } from './NightMarket';
-import { JAPANESE_PATH, JAPANESE_SECTIONS, KINOKO_PATH, KINOKO_SECTIONS, samplePath, sectionProgress } from './paths';
+import {
+  JAPANESE_PATH,
+  JAPANESE_SECTIONS,
+  JAPANESE_STOPS,
+  KINOKO_PATH,
+  KINOKO_SECTIONS,
+  KINOKO_STOPS,
+  mainStreetRail,
+  samplePath,
+  type RailDef,
+} from './paths';
+import { attachStops, ScrollRail } from './rail';
+import { attachDragLook, wrap, type Look, type LookAllowed } from './look';
 import { FxContext, Grade, LightPool, NeonEnvironment, patchHeightFog } from './fx';
 import { makePuddlesReflect, PUDDLE_TILE, puddleTextures, Rain } from './weather';
 import { SoundScape } from './SoundScape';
@@ -71,9 +83,9 @@ const OVERVIEW_OFFSET = new THREE.Vector3(70, 70, 70);
 const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 
 /** Interiors with a scroll path, by route. */
-const INTERIORS: Record<string, { blockId: string; path: typeof JAPANESE_PATH; sections: typeof JAPANESE_SECTIONS }> = {
-  'interests/japanese': { blockId: 'interest-japanese', path: JAPANESE_PATH, sections: JAPANESE_SECTIONS },
-  'interests/mushrooms': { blockId: 'interest-mushrooms', path: KINOKO_PATH, sections: KINOKO_SECTIONS },
+const INTERIORS: Record<string, { blockId: string; rail: RailDef }> = {
+  'interests/japanese': { blockId: 'interest-japanese', rail: { keys: JAPANESE_PATH, sections: JAPANESE_SECTIONS, stops: JAPANESE_STOPS } },
+  'interests/mushrooms': { blockId: 'interest-mushrooms', rail: { keys: KINOKO_PATH, sections: KINOKO_SECTIONS, stops: KINOKO_STOPS } },
 };
 
 export default function CityScene({ layout, japanese, mushrooms, route, quality, fx, stats, onChooseMap }: Props) {
@@ -320,10 +332,10 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
 
 /* ---------------------------------------------------------------- camera */
 
-function scrollProgress(): number {
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  return max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-}
+/** How far the view may tilt up or down, in radians (~74°). */
+const PITCH_LIMIT = 1.3;
+/** Drag sensitivity: a screen-height drag turns this many field-of-views. */
+const LOOK_GAIN = 1.3;
 
 function CameraRig({
   layout,
@@ -339,15 +351,75 @@ function CameraRig({
   /** Shared with the sky: 0 = dusk, 1 = late night. */
   skyTime: SkyTime;
 }) {
-  const { camera, scene, size } = useThree();
-  const look = useRef(lookTarget);
+  const { camera, scene, size, gl } = useThree();
+  // Where the path looks, eased; the drag-look offsets turn the view away from it.
+  const baseLook = useMemo(() => new THREE.Vector3(), []);
   const haze = useMemo(() => new THREE.Color(), []);
   const goalPos = useMemo(() => new THREE.Vector3(), []);
   const goalLook = useMemo(() => new THREE.Vector3(), []);
+  const dir = useMemo(() => new THREE.Vector3(), []);
   const sky = useMemo(() => new THREE.Color(), []);
   // While the intro is up the camera drifts in a slow orbit, high and far;
   // when it lifts, a slower glide down to the overview.
   const intro = useRef({ holding: false, glideUntil: 0 });
+  const look = useMemo<Look>(() => ({ yaw: 0, pitch: 0, dragging: false }), []);
+  // What the drag-look may do this frame, and the last goal to tell if the camera is moving.
+  const nav = useRef({ allowed: 'none' as LookAllowed, recentring: false, lastGoal: new THREE.Vector3(), scrolledAt: 0, measuredAt: 0 });
+
+  const path = route.split('#')[0];
+  const railDef = useMemo<RailDef | null>(
+    () => INTERIORS[path]?.rail ?? (path === 'resume' ? mainStreetRail(layout) : null),
+    [path, layout],
+  );
+  // The scroll rail for this route and the camera's eased progress along it.
+  const rail = useRef<{ r: ScrollRail; t: number } | null>(null);
+  useEffect(() => {
+    if (!railDef) return;
+    const r = new ScrollRail(railDef);
+    r.measure();
+    // A deep link (resume#job) was scrolled to before the rail set its scroll
+    // padding: line it up again, so it lands exactly on its stop.
+    const hashed = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    hashed?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    rail.current = { r, t: r.target(window.scrollY) };
+    const stops = attachStops(r);
+    // Dev only: the rail, for checking stops from the console and tools.
+    if (import.meta.env.DEV) (window as unknown as { __cityRail?: ScrollRail }).__cityRail = r;
+    const onResize = () => (r.dirty = true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      stops();
+      r.detach();
+      rail.current = null;
+    };
+  }, [railDef]);
+
+  useEffect(() => {
+    // Dev only: the look state, for checking drags from tools.
+    if (import.meta.env.DEV) (window as unknown as { __cityLook?: Look }).__cityLook = look;
+    const onScroll = () => (nav.current.scrolledAt = performance.now());
+    window.addEventListener('scroll', onScroll, { passive: true });
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const detach = attachDragLook({
+      el: gl.domElement,
+      look,
+      allowed: () => nav.current.allowed,
+      // Scaled to the screen's short side, so a phone turns as far per swipe as a desktop per drag.
+      rate: (touch) => (((camera as THREE.PerspectiveCamera).fov * Math.PI) / 180 / Math.max(1, Math.min(window.innerWidth, window.innerHeight))) * LOOK_GAIN * (touch ? 1.4 : 1),
+      onFlick: (d) => {
+        const behavior = reduced.matches ? 'auto' : 'smooth';
+        const next = rail.current?.r.next(window.scrollY, d);
+        if (next != null) window.scrollTo({ top: next, behavior });
+        else if (!rail.current) window.scrollBy({ top: d * window.innerHeight * 0.7, behavior });
+      },
+    });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      detach();
+      delete document.documentElement.dataset.lookTouch;
+    };
+  }, [gl, camera, look]);
 
   // Overview framing: centre of everything.
   const center = useMemo(() => {
@@ -361,40 +433,52 @@ function CameraRig({
   }, [layout]);
 
   useEffect(() => {
-    look.current.copy(center);
-  }, [center]);
+    baseLook.copy(center);
+  }, [center, baseLook]);
 
   useFrame((state, dt) => {
-    const path = route.split('#')[0];
     const now = state.clock.elapsedTime;
     const cam = camera as THREE.PerspectiveCamera;
     let fov = 22;
     let night = 0.75;
-    // Interiors follow scroll tightly; long flights between places ease in.
+    // Rails track their path tightly; long flights between places ease in.
     let rate = 2.2;
+    // Street level and indoors can be looked around; the overview and intro can't.
+    let lookable = true;
+    let stopped = true;
 
     const interior = INTERIORS[path];
     const interiorBlock = interior && layout.blocks.find((b) => b.id === interior.blockId);
+    const r = rail.current;
 
-    if (interior && interiorBlock) {
-      // Walk through the building: scroll position → keyframed path.
-      const t = sectionProgress(interior.sections);
-      fov = samplePath(interior.path, t, goalPos, goalLook);
-      goalPos.x += interiorBlock.x;
-      goalPos.z += interiorBlock.z;
-      goalLook.x += interiorBlock.x;
-      goalLook.z += interiorBlock.z;
-      night = 0.9;
-      // Once inside, track closely so the camera doesn't cut through walls.
+    if (r) {
+      // Walk the path: scroll → progress (held at stops) → eased → keyframes.
+      if (r.r.dirty || now - nav.current.measuredAt > 0.5) {
+        nav.current.measuredAt = now;
+        r.r.measure();
+      }
+      const y = window.scrollY;
+      const target = r.r.target(y);
+      // Arriving from elsewhere: go straight to the stop, not along the path.
+      if (cam.position.distanceTo(nav.current.lastGoal) > 6) r.t = target;
+      else {
+        r.t += (target - r.t) * (1 - Math.exp(-dt * 3));
+        if (Math.abs(target - r.t) < 1e-4) r.t = target;
+      }
+      fov = samplePath(r.r.def.keys, r.t, goalPos, goalLook);
+      if (interiorBlock) {
+        goalPos.x += interiorBlock.x;
+        goalPos.z += interiorBlock.z;
+        goalLook.x += interiorBlock.x;
+        goalLook.z += interiorBlock.z;
+        night = 0.9;
+      } else {
+        // Main street: progress = career = time of night.
+        night = r.t;
+      }
+      // Close by, track the path closely so the camera doesn't cut through walls.
       if (cam.position.distanceTo(goalPos) < 6) rate = 6;
-    } else if (path === 'resume') {
-      // Walk main street: scroll position = career progress = time of night.
-      const p = scrollProgress();
-      const x = THREE.MathUtils.lerp(layout.mainStreet.x0, layout.mainStreet.x1, p);
-      goalPos.set(x - 7, 2.2, 0.5);
-      goalLook.set(x + 6, 3, 0);
-      fov = 55;
-      night = p;
+      stopped = r.t === target && r.r.stopAt(y) >= 0;
     } else {
       const focus = focusFor(layout, path);
       if (focus) {
@@ -415,6 +499,7 @@ function CameraRig({
         fov = size.width / size.height < 1 ? 38 : 28;
         rate = 0.6;
         intro.current.holding = true;
+        lookable = false;
       } else {
         // Isometric-style overview: far away with a narrow FOV. On wide screens,
         // slide the view along screen-right so the city sits left of the panel.
@@ -422,6 +507,7 @@ function CameraRig({
         goalLook.copy(center).addScaledVector(SCREEN_RIGHT, shift);
         goalPos.copy(goalLook).add(OVERVIEW_OFFSET);
         fov = size.width / size.height < 1 ? 34 : 26;
+        lookable = false;
       }
     }
 
@@ -432,10 +518,60 @@ function CameraRig({
     if (now < intro.current.glideUntil) rate = Math.min(rate, 0.9);
     const k = 1 - Math.exp(-dt * rate);
     cam.position.lerp(goalPos, k);
-    look.current.lerp(goalLook, k);
-    cam.lookAt(look.current);
+    baseLook.lerp(goalLook, k);
+
+    // Moving: the path is advancing, or the camera hasn't arrived yet.
+    const moving = goalPos.distanceTo(nav.current.lastGoal) > Math.max(dt, 1e-3) * 0.05 || cam.position.distanceTo(goalPos) > 0.15;
+    nav.current.lastGoal.copy(goalPos);
+    stopped = stopped && !moving && performance.now() - nav.current.scrolledAt > 180;
+    nav.current.allowed = !lookable ? 'none' : stopped ? 'all' : 'mouse';
+    // A finger on the city looks around only while stopped (global.css).
+    const html = document.documentElement;
+    const touchLook = lookable && stopped;
+    if (touchLook !== (html.dataset.lookTouch === '1')) {
+      if (touchLook) html.dataset.lookTouch = '1';
+      else delete html.dataset.lookTouch;
+    }
+
+    // On the move again, or nothing to look at: ease back to the way of
+    // travel, all the way, unless the visitor grabs the view again.
+    if (look.dragging) nav.current.recentring = false;
+    else if (moving || !lookable) nav.current.recentring = true;
+    if (nav.current.recentring) {
+      const decay = Math.exp(-dt * 2.5);
+      look.yaw = wrap(look.yaw) * decay;
+      look.pitch *= decay;
+      if (Math.abs(look.yaw) < 1e-3 && Math.abs(look.pitch) < 1e-3) {
+        look.yaw = look.pitch = 0;
+        nav.current.recentring = false;
+      }
+    }
+    if (look.yaw !== 0 || look.pitch !== 0) {
+      dir.subVectors(baseLook, cam.position);
+      const dist = Math.max(1e-3, dir.length());
+      const yaw0 = Math.atan2(dir.x, dir.z);
+      const pitch0 = Math.asin(THREE.MathUtils.clamp(dir.y / dist, -1, 1));
+      const pitch = THREE.MathUtils.clamp(pitch0 + look.pitch, -PITCH_LIMIT, PITCH_LIMIT);
+      // Past the limit, drags back respond at once.
+      look.pitch = pitch - pitch0;
+      const yaw = yaw0 + look.yaw;
+      lookTarget.set(
+        cam.position.x + dist * Math.cos(pitch) * Math.sin(yaw),
+        cam.position.y + dist * Math.sin(pitch),
+        cam.position.z + dist * Math.cos(pitch) * Math.cos(yaw),
+      );
+    } else {
+      lookTarget.copy(baseLook);
+    }
+    cam.lookAt(lookTarget);
     cam.fov = THREE.MathUtils.lerp(cam.fov, fov, k);
     cam.updateProjectionMatrix();
+
+    // The cursor says what a press will do: a hotspot (toys.tsx sets the
+    // page's cursor), or grab to look around.
+    const canvas = gl.domElement;
+    const cursor = !lookable ? '' : look.dragging ? 'grabbing' : document.body.style.cursor === 'pointer' ? 'pointer' : 'grab';
+    if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
 
     skyTime.night += (night - skyTime.night) * k;
     sky.copy(DUSK).lerp(NIGHT, night);

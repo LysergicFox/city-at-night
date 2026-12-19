@@ -1,9 +1,14 @@
 import * as THREE from 'three';
+import type { CityLayout } from '../../data/layout';
 
 /**
- * Scroll-driven camera paths through building interiors (docs/DESIGN.md §4.1).
- * Keyframe positions are relative to the building's origin (ground-floor centre;
- * the front door faces +z).
+ * Scroll-driven camera paths (docs/DESIGN.md §4.1, §12a). Interior keyframe
+ * positions are relative to the building's origin (ground-floor centre; the
+ * front door faces +z); main street's are in world space.
+ *
+ * Each path has stops: the t values where scrolling snaps and the camera
+ * waits (rail.ts). Every section start is a stop, so the panel's text and the
+ * camera arrive together.
  */
 
 export interface PathKey {
@@ -12,6 +17,22 @@ export interface PathKey {
   look: [number, number, number];
   fov: number;
 }
+
+/** A page element pinned to a point on the path (its top arrives with the camera). */
+export interface Section {
+  sel: string;
+  t: number;
+}
+
+/** A path, the page sections pinned along it, and where it stops. */
+export interface RailDef {
+  keys: PathKey[];
+  sections: Section[];
+  /** Ascending t values, 0 and 1 included. */
+  stops: number[];
+}
+
+const floor = (name: string) => `[data-floor="${name}"]`;
 
 /** Street → noren → izakaya (kanji sign, ticket machine) → stairs → study loft. */
 export const JAPANESE_PATH: PathKey[] = [
@@ -31,11 +52,13 @@ export const JAPANESE_PATH: PathKey[] = [
 ];
 
 /** Where each HTML section ([data-floor]) starts along the path. */
-export const JAPANESE_SECTIONS: { floor: string; t: number }[] = [
-  { floor: 'outside', t: 0 },
-  { floor: 'izakaya', t: 0.22 },
-  { floor: 'loft', t: 0.58 },
+export const JAPANESE_SECTIONS: Section[] = [
+  { sel: floor('outside'), t: 0 },
+  { sel: floor('izakaya'), t: 0.22 },
+  { sel: floor('loft'), t: 0.58 },
 ];
+/** The door, the counter and kanji sign, the ticket machine, the stairs, the loft. */
+export const JAPANESE_STOPS = [0, 0.22, 0.46, 0.58, 1];
 
 /**
  * Kinoko-dō: street → door → apothecary (jar wall and day sign, the tonic
@@ -65,14 +88,20 @@ export const KINOKO_PATH: PathKey[] = [
   { t: 1.0, pos: [-0.4, -1.9, 1.5], look: [3.5, -2.55, 3.0], fov: 62 },
 ];
 
-export const KINOKO_SECTIONS: { floor: string; t: number }[] = [
-  { floor: 'outside', t: 0 },
-  { floor: 'apothecary', t: 0.18 },
-  { floor: 'farm', t: 0.54 },
-  { floor: 'racks', t: 0.95 },
+export const KINOKO_SECTIONS: Section[] = [
+  { sel: floor('outside'), t: 0 },
+  { sel: floor('apothecary'), t: 0.18 },
+  { sel: floor('farm'), t: 0.54 },
+  { sel: floor('racks'), t: 0.95 },
 ];
+/**
+ * The door; the jar wall, the tonic brewer and the portal; the top of the
+ * stairs; the four grow-cycle stations; the racks.
+ */
+export const KINOKO_STOPS = [0, 0.18, 0.38, 0.46, 0.54, 0.75, 0.81, 0.87, 0.93, 1];
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
+const tmp = new THREE.Vector3();
 
 /** Sample a path at t ∈ [0,1]; writes position/look (relative) and returns the fov. */
 export function samplePath(keys: PathKey[], t: number, pos: THREE.Vector3, look: THREE.Vector3): number {
@@ -82,36 +111,51 @@ export function samplePath(keys: PathKey[], t: number, pos: THREE.Vector3, look:
   const a = keys[i];
   const b = keys[i + 1];
   const u = smooth((clamped - a.t) / (b.t - a.t || 1));
-  pos.set(...a.pos).lerp(new THREE.Vector3(...b.pos), u);
-  look.set(...a.look).lerp(new THREE.Vector3(...b.look), u);
+  pos.set(...a.pos).lerp(tmp.set(...b.pos), u);
+  look.set(...a.look).lerp(tmp.set(...b.look), u);
   return THREE.MathUtils.lerp(a.fov, b.fov, u);
 }
 
 /**
- * Map the page's scroll position to path progress, pinning each [data-floor]
- * section to its keyframe so the panel text and the camera stay in sync.
- * Falls back to plain scroll fraction if the sections aren't on the page.
+ * Main street (/resume): a walk along +x with a stop beside each job's
+ * storefront, turned toward it, and a last one at the payphone. Between stops
+ * the camera faces down the street. Each job's <article id> is pinned to its
+ * stop. t follows distance walked, which is also the time of night.
  */
-export function sectionProgress(sections: { floor: string; t: number }[]): number {
-  const docMax = document.documentElement.scrollHeight - window.innerHeight;
-  const tops = sections.map((s) => {
-    const el = document.querySelector<HTMLElement>(`[data-floor="${s.floor}"]`);
-    return el ? el.getBoundingClientRect().top + window.scrollY : null;
-  });
-  if (tops.some((v) => v === null) || docMax <= 0) {
-    return docMax > 0 ? Math.min(1, window.scrollY / docMax) : 0;
+export function mainStreetRail(layout: CityLayout): RailDef {
+  const { x0 } = layout.mainStreet;
+  type Station = { pos: [number, number, number]; look: [number, number, number]; sel?: string };
+  const stations: Station[] = [{ pos: [x0 - 7, 2.2, 0.5], look: [x0 + 6, 3, 0] }];
+  const jobs = layout.blocks.filter((b) => b.kind === 'job').sort((a, b) => a.x - b.x);
+  for (const j of jobs) {
+    const side = Math.sign(j.z) || 1;
+    // Stand back along the street, on the far side, and look at the shopfront.
+    stations.push({
+      pos: [j.x - 7, 2.2, -side * 1.2],
+      look: [j.x + 0.5, Math.min(j.h * 0.45, 3), j.z - side * (j.d / 2)],
+      sel: `[id="${j.route.split('#')[1] ?? ''}"]`,
+    });
   }
-  // Probe a point 40% down the viewport; the first section starts at scroll 0.
-  const probe = window.scrollY + window.innerHeight * 0.4;
-  const starts = (tops as number[]).map((top, i) => (i === 0 ? window.innerHeight * 0.4 : top));
-  const end = docMax + window.innerHeight * 0.4;
-  for (let i = sections.length - 1; i >= 0; i--) {
-    if (probe >= starts[i]) {
-      const next = i + 1 < sections.length ? starts[i + 1] : end;
-      const tNext = i + 1 < sections.length ? sections[i + 1].t : 1;
-      const f = Math.min(1, (probe - starts[i]) / Math.max(1, next - starts[i]));
-      return THREE.MathUtils.lerp(sections[i].t, tNext, f);
+  const phone = layout.blocks.find((b) => b.kind === 'payphone');
+  if (phone) stations.push({ pos: [phone.x - 5.5, 1.9, 0.6], look: [phone.x, 1.3, 0] });
+  const first = stations[0].pos[0];
+  const span = Math.max(1, stations[stations.length - 1].pos[0] - first);
+  const tOf = (x: number) => (x - first) / span;
+
+  const keys: PathKey[] = [];
+  const sections: Section[] = [{ sel: 'main.panel', t: 0 }];
+  const stops: number[] = [];
+  stations.forEach((s, i) => {
+    if (i > 0) {
+      // Halfway there, facing the way we're walking.
+      const prev = stations[i - 1].pos;
+      const mid: [number, number, number] = [(prev[0] + s.pos[0]) / 2, 2.2, (prev[2] + s.pos[2]) / 2];
+      keys.push({ t: tOf(mid[0]), pos: mid, look: [mid[0] + 12, 2.8, mid[2] * 0.5], fov: 55 });
     }
-  }
-  return 0;
+    const t = i === stations.length - 1 ? 1 : tOf(s.pos[0]);
+    keys.push({ t, pos: s.pos, look: s.look, fov: 55 });
+    stops.push(t);
+    if (s.sel) sections.push({ sel: s.sel, t });
+  });
+  return { keys, sections, stops };
 }

@@ -79,6 +79,12 @@ html[data-quality='3d'] .stage {
   display: block;
 }
 
+/* While the camera waits at a stop, a finger on the city looks around
+   (src/components/city/look.ts) instead of scrolling. */
+html[data-look-touch] .stage {
+  touch-action: none;
+}
+
 /* Layer 2: the 2D map. Shown with JS off, or on the low tier. */
 .map-layer {
   display: none;
