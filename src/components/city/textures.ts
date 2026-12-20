@@ -23,8 +23,8 @@ const WINDOW_TONES = [
   [255, 207, 138],
   [255, 176, 112],
   [255, 217, 168],
+  [255, 190, 120],
   [255, 158, 196],
-  [201, 168, 255],
 ];
 
 /** A grid of randomly lit windows, tiled across a facade. */
