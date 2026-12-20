@@ -21,14 +21,20 @@ frames are slow or up when there is headroom (`src/lib/quality.ts`,
 
 | Rung | Gets | Starts here |
 |---|---|---|
-| `ultra` | DPR ≤ 2, MSAA ×4, ambient occlusion, depth of field, chromatic aberration, full mirror reflection (512 px), 12 lights | Desktop graphics cards |
-| `high` | DPR ≤ 1.5, MSAA ×4, depth of field, chromatic aberration, neon-only reflection (512 px), 10 lights | Unknown graphics |
+| `ultra` | DPR ≤ 2, MSAA ×4, full mirror reflection (512 px), 12 lights | Desktop graphics cards |
+| `high` | DPR ≤ 1.5, MSAA ×4, neon-only reflection (512 px), 10 lights | Unknown graphics |
 | `medium` | DPR ≤ 1.25, neon-only reflection (384 px), 8 lights | Apple silicon, strong integrated graphics |
 | `laptop` | DPR 1, neon-only reflection (256 px), 7 lights | Integrated graphics, phones and tablets |
 | `lean` | as `laptop`, no rain, no reflection (fake light streaks only) | — |
 | `minimal` | as `lean`, half the background buildings, 5 lights | Software rendering |
 
-Every rung keeps **bloom, the colour grade and the height fog**: they are the look.
+Every rung keeps **the anime look** (style A, docs/DESIGN.md §12a): cel shading,
+ink outlines, bloom, the colour grade, grain and the height fog. Ink lines
+widen with the pixel ratio, so they read the same on every rung. Since the
+anime restyle (2026-12-19) no rung uses ambient occlusion (it darkened small
+faces and fights flat colour), depth of field (it blurred the ink) or
+chromatic aberration; the `ao`, `dof` and `ca` flags in `src/lib/quality.ts`
+are unused by the look.
 Rain and full density stay down to `laptop`. If `minimal` still can't hold
 ~24 fps, the visitor is offered a one-tap switch to the 2D map, remembered for
 that device.
@@ -122,6 +128,13 @@ A mesh is picked up automatically if its material glows; a baked prop counts
 only if its emissive texture has bright pixels, and very heavy meshes stay out.
 `userData={{ reflect: true | false }}` overrides. It pauses while the camera is
 indoors. Only `ultra` reflects the whole city.
+
+**Shading.** Cel shading is a patch to three's shared lighting shader chunks
+(`src/components/city/toon.ts`), so every standard and Lambert material gets
+it with no material swaps, no extra shaders and no extra draw calls. There
+are **no shadow maps**: in the look samples the moon's shadow pass was ~400
+draw calls. The moonlight is a plain directional light; don't turn on
+`castShadow`.
 
 **Effects.** A new full-screen effect costs on every pixel. Put it on the ladder
 (`ultra` / `high` only) unless it's part of the look.

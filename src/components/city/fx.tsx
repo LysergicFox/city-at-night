@@ -1,13 +1,15 @@
 import { createContext, useContext, useEffect, useMemo } from 'react';
 import { Environment, Lightformer } from '@react-three/drei';
 import { wrapEffect } from '@react-three/postprocessing';
-import { Effect } from 'postprocessing';
+import { Effect, EffectAttribute } from 'postprocessing';
 import * as THREE from 'three';
 
 /**
  * The cinematic rendering pass (on by default, ?fx=0 to disable; see src/lib/fx.ts):
- * shared flags, height fog, a colour grade, a neon environment map, and
- * cheap volumetric-looking light beams and light pools.
+ * shared flags, height fog, ink outlines and the anime colour grade (style A,
+ * docs/DESIGN.md §12a; the cel shading itself is toon.ts), the older split-tone
+ * grade and neon environment map (kept for the dev look samples), and cheap
+ * volumetric-looking light beams and light pools.
  */
 
 /* ------------------------------------------------------------ context */
@@ -127,6 +129,124 @@ class GradeEffect extends Effect {
 
 /** Exposure lift and split-tone colour grade; place it before ToneMapping. */
 export const Grade = wrapEffect(GradeEffect);
+
+/* ------------------------------------------------------------ ink outlines */
+
+const inkFragment = /* glsl */ `
+uniform vec3 ink;
+uniform float thickness;
+uniform float strength;
+uniform vec2 fade;
+
+float dist(vec2 uv) {
+  return max(-getViewZ(readDepth(uv)), 1e-3);
+}
+
+void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+  vec2 o = texelSize * thickness;
+  float c = dist(uv);
+  // Eight neighbours: thicker, steadier lines than four.
+  float n[8];
+  n[0] = dist(uv + vec2(-o.x, 0.0)); n[1] = dist(uv + vec2(o.x, 0.0));
+  n[2] = dist(uv + vec2(0.0, -o.y)); n[3] = dist(uv + vec2(0.0, o.y));
+  n[4] = dist(uv + vec2(-o.x, -o.y)); n[5] = dist(uv + vec2(o.x, o.y));
+  n[6] = dist(uv + vec2(-o.x, o.y)); n[7] = dist(uv + vec2(o.x, -o.y));
+  float near = c;
+  float jump = 0.0;
+  for (int i = 0; i < 8; i++) { near = min(near, n[i]); }
+  for (int i = 0; i < 8; i++) { jump = max(jump, abs(n[i] - c)); }
+  // Silhouettes: a jump in distance, relative to how far away it is.
+  jump /= near;
+  // Creases: 1/distance is linear across a flat face on screen, so its
+  // second derivative is zero there and spikes where two faces meet.
+  float w = 1.0 / c;
+  float bend = 0.0;
+  for (int i = 0; i < 8; i += 2) { bend = max(bend, abs(1.0 / n[i] + 1.0 / n[i + 1] - 2.0 * w)); }
+  bend /= w;
+  float edge = max(smoothstep(0.02, 0.05, jump), smoothstep(0.006, 0.016, bend));
+  // Lighter far lines, like an artist would draw them (and less scribble on
+  // distant rails and cables).
+  edge *= mix(1.0, 0.4, smoothstep(fade.x, fade.y, near));
+  // The moon and the brightest neon cores keep their light.
+  float glow = max(inputColor.r, max(inputColor.g, inputColor.b));
+  edge *= 1.0 - smoothstep(1.6, 2.4, glow);
+  outputColor = vec4(mix(inputColor.rgb, ink, edge * strength), inputColor.a);
+}
+`;
+
+class InkEffect extends Effect {
+  constructor({ ink = '#1d1030', thickness = 1.5, strength = 0.9, fade = [16, 50] as [number, number] } = {}) {
+    super('InkEffect', inkFragment, {
+      attributes: EffectAttribute.DEPTH,
+      uniforms: new Map<string, THREE.Uniform>([
+        ['ink', new THREE.Uniform(new THREE.Color(ink))],
+        ['thickness', new THREE.Uniform(thickness)],
+        ['strength', new THREE.Uniform(strength)],
+        ['fade', new THREE.Uniform(new THREE.Vector2(...fade))],
+      ]),
+    });
+  }
+}
+
+/**
+ * Ink lines found from the depth buffer: silhouettes and creases in one
+ * full-screen pass, no extra draw calls. `thickness` is in buffer pixels
+ * (scale it with the pixel ratio); lines lighten to 40 % over the distance
+ * range `fade`.
+ */
+export const Ink = wrapEffect(InkEffect);
+
+/* ------------------------------------------------------------ anime grade */
+
+const animeGradeFragment = /* glsl */ `
+uniform vec3 low;
+uniform vec3 mid;
+uniform vec3 high;
+uniform float amount;
+uniform float saturation;
+uniform float exposure;
+
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec3 c = inputColor.rgb * exposure;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  // Gradient map: shadows go violet, mids magenta, highlights peach.
+  float t = clamp(l / (l + 0.6), 0.0, 1.0);
+  vec3 ramp = t < 0.5 ? mix(low, mid, t * 2.0) : mix(mid, high, t * 2.0 - 1.0);
+  c = mix(c, ramp * (l + 0.03) * 1.6, amount);
+  float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(l2), c, saturation);
+  outputColor = vec4(max(c, 0.0), inputColor.a);
+}
+`;
+
+class AnimeGradeEffect extends Effect {
+  constructor({
+    low = '#2a1a6e',
+    mid = '#d0408f',
+    high = '#ffe0b8',
+    amount = 0.12,
+    saturation = 1.3,
+    exposure = 1.35,
+  }: { low?: string; mid?: string; high?: string; amount?: number; saturation?: number; exposure?: number } = {}) {
+    super('AnimeGradeEffect', animeGradeFragment, {
+      uniforms: new Map<string, THREE.Uniform>([
+        ['low', new THREE.Uniform(new THREE.Color(low))],
+        ['mid', new THREE.Uniform(new THREE.Color(mid))],
+        ['high', new THREE.Uniform(new THREE.Color(high))],
+        ['amount', new THREE.Uniform(amount)],
+        ['saturation', new THREE.Uniform(saturation)],
+        ['exposure', new THREE.Uniform(exposure)],
+      ]),
+    });
+  }
+}
+
+/**
+ * The anime look's grade: an exposure lift, a light violet → magenta → peach
+ * gradient map and extra saturation. Place it before ToneMapping (neutral,
+ * which keeps colours bright where AgX greys them).
+ */
+export const AnimeGrade = wrapEffect(AnimeGradeEffect);
 
 /* ------------------------------------------------------------ environment */
 
