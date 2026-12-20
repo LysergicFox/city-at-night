@@ -1,5 +1,5 @@
 """One 1.6 m module of the izakaya counter, near future but loved: a warm
-wood slab (the cosy part) on a plum steel body with violet light channels,
+wood slab (the cosy part) on a slate steel body with cyan light channels,
 an angled order tablet at each seat, a steel foot rail with candy-striped
 brackets, pink neon under the lip, a cable tray, and a couple of stickers.
 Modules repeat along X; the customer side faces -Y."""
@@ -48,7 +48,7 @@ def build(k):
     rail = k.metal("rail", "#6a6c74", rough=0.32, dirt=0.5)
     black = k.rubber("black", "#09080c")
     pink = k.neon("pink", "#ff3a8a", strength=7.0)
-    cyan = k.neon("violet", "#b06cff", strength=4.0)
+    cyan = k.neon("cyan", "#46e8ff", strength=4.0)
     tablet = k.screen_img("tablet", tablet_image(), strength=1.6)
     hazard = k.decal("hazard", hazard_image())
     st1 = k.decal("st_ok", sticker_image("counter_st1", "大丈夫", "#7ff6ff", "#082a30"))
@@ -56,7 +56,7 @@ def build(k):
     cable = k.rubber("cable", "#121216", rough=0.6)
 
     hw = W / 2
-    # Body: dark steel carcass, recessed kick, three front panels between violet channels.
+    # Body: dark steel carcass, recessed kick, three front panels between cyan channels.
     k.box_minmax("carcass", (-hw, -0.3, 0.09), (hw, 0.32, 0.97), steel, bev=0.006)
     k.box_minmax("kick", (-hw, -0.26, 0.0), (hw, 0.3, 0.09), black, bev=0.004)
     bands = ((0.13, 0.4), (0.44, 0.7), (0.74, 0.93))

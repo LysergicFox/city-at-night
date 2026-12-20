@@ -14,7 +14,8 @@ in three.js, +Z).
 Style: the site renders in an illustrated/anime look (cel shading, ink
 outlines; docs/DESIGN.md §12a), so by default the materials bake clean,
 flat, saturated colour: prop colours go through tone() (gunmetal becomes
-plum, greys lavender, whites warm cream, darks lifted), baked occlusion is
+deep warm slate, greys slate, whites warm cream, darks lifted; violet is
+left to the sky and the neon), baked occlusion is
 a faint hint, and edge wear becomes a soft drawn highlight. Set
 PROP_STYLE=gritty to build the older lived-in look (rust, chips, scuffs).
 """
@@ -36,7 +37,7 @@ STYLE = os.environ.get("PROP_STYLE", "anime")
 # recesses, a few inked scuff strokes) and chunkier, unsoftened forms.
 ANIME = STYLE in ("anime", "inked")
 INKED = STYLE == "inked"
-INK = "#2a1630"
+INK = "#1a1016"
 # Ink line width scales with how far away a set is seen (build.py sets it).
 INK_SCALE = 1.0
 # Wider bevels read softer under cel shading; same segment count, so the
@@ -417,8 +418,9 @@ def _new(name):
 
 def tone(c, kind="paint"):
     """Map a prop colour onto the anime palette (no-op in the gritty style).
-    Near-blacks and gunmetal become deep plum, mid greys lavender, light
-    greys warm cream (cool silver for metal); saturated colours get a little
+    Near-blacks and gunmetal become a deep warm slate, mid greys slate,
+    light greys warm cream (neutral silver for metal), so the render's
+    violet stays in the sky and neon; saturated colours get a little
     more saturation, and every dark is lifted so the cel shading has a
     readable flat colour to work with. `kind`: paint, metal, dark (tyres,
     rubber: kept darker), wood, organic (mushrooms: lift only)."""
@@ -430,14 +432,14 @@ def tone(c, kind="paint"):
     if kind == "organic":
         s, v = min(1.0, s * 1.08), 0.08 + v * 0.94
     elif kind == "dark":
-        hue, s, v = 0.73, max(s, 0.22), 0.14 + v * 0.7
+        hue, s, v = 0.62, 0.1, 0.13 + v * 0.65
     elif s < 0.1 or v < 0.1 or (s < 0.4 and v < 0.3):
         if v < 0.3:
-            hue, s, v = 0.76, 0.32, 0.32 + v * 0.55
+            hue, s, v = 0.06, 0.12, 0.27 + v * 0.55
         elif v < 0.72:
-            hue, s, v = 0.77, 0.17, min(1.0, v * 1.0 + 0.1)
+            hue, s, v = 0.6, 0.1, min(1.0, v * 1.0 + 0.08)
         elif kind == "metal":
-            hue, s, v = 0.7, 0.06, min(1.0, v * 1.02 + 0.03)
+            hue, s, v = 0.6, 0.04, min(1.0, v * 1.02 + 0.03)
         else:
             hue, s, v = 0.09, max(s, 0.07), min(1.0, v * 1.02 + 0.02)
     else:
@@ -458,7 +460,7 @@ def lighten(c, amt=0.2):
     return "#%02x%02x%02x" % tuple(round(x + (255 - x) * amt) for x in rgb)
 
 
-def darken(c, amt=0.2, toward="#2a1a3a"):
+def darken(c, amt=0.2, toward="#2a2428"):
     h, t = c.lstrip("#"), toward.lstrip("#")
     a = [int(h[i : i + 2], 16) for i in (0, 2, 4)]
     b = [int(t[i : i + 2], 16) for i in (0, 2, 4)]
@@ -473,7 +475,7 @@ def _soft(g, base, color, wear=0.35, edge=0.3):
     if wear:
         st = g.noise(2.2, detail=1.5, rough=0.4)
         st = g.math("MULTIPLY", g.math("SUBTRACT", st, 0.55, clamp=True), 0.6 * wear, clamp=True)
-        base = g.mix(st, base, darken(color, 0.35, "#6a4a5a"))
+        base = g.mix(st, base, darken(color, 0.35, "#5a4e4a"))
     if INKED:
         base = _ink(g, base, wear)
     return _grime(g, base, 0.06, 0.5)
@@ -520,9 +522,9 @@ def _ink(g, base, wear=0.35):
 
 def _grime(g, base, ao_dist=0.12, amount=0.55, dirt="#1a1410"):
     """Darken crevices toward a dirt colour. In the anime style only a faint
-    plum contact shadow is left: the cel shading does the rest."""
+    warm-slate contact shadow is left: the cel shading does the rest."""
     if ANIME:
-        amount, dirt, ao_dist = amount * 0.18, "#2a1a3a", min(ao_dist, 0.06)
+        amount, dirt, ao_dist = amount * 0.18, "#2a2428", min(ao_dist, 0.06)
     ao = g.ao(ao_dist)
     occl = g.math("SUBTRACT", 1.0, ao)
     occl = g.math("MULTIPLY", occl, amount, clamp=True)
