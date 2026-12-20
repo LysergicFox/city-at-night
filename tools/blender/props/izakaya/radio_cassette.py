@@ -44,7 +44,7 @@ def face_image():
 
 
 def build(k):
-    red = k.shell("red", "#c3262e", rough=0.34, wear=0.3, under="#e8e2dc", metallic_under=False)
+    red = k.shell("red", "#e23a54", rough=0.34, wear=0.3, under="#e8e2dc", metallic_under=False)
     dark = k.shell("dark", "#1a1a1e", rough=0.4, wear=0.2, under="#5a5a60")
     grille = k.rubber("grille", "#0c0c0e")
     cyan = k.neon("cyan", "#4ff0ff", strength=5.0)

@@ -1,4 +1,4 @@
-"""Street lamp, 4.4 m: a tapered steel pole on a plinth with a cyan base
+"""Street lamp, 4.4 m: a tapered steel pole on a plinth with a pink base
 ring, a long LED head on an arm reaching over the road (-Y), a smaller
 warm pedestrian lantern lower down, a camera dome and a district banner."""
 
@@ -23,7 +23,7 @@ def build(k):
     steel = k.shell("steel", "#1e1d26", rough=0.38, wear=0.3, under="#8a8c92")
     warm = k.neon("warm", "#ffd9a0", strength=8.0)
     soft = k.neon("soft", "#ffcf8a", strength=4.0)
-    cyan = k.neon("cyan", "#46e8ff", strength=4.0)
+    cyan = k.neon("pink", "#ff5ac8", strength=4.0)
     red = k.neon("red", "#ff2a3a", strength=4.0)
     dome = k.glass("dome", "#1a1c22", rough=0.05)
     banner = k.decal("banner", banner_image(), rough=0.8)

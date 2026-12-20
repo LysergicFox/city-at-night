@@ -38,7 +38,7 @@ def build(k):
     cream = k.plastic("cream", "#f4ead8", rough=0.4, dirt=0.35)
     chrome = k.metal("chrome", "#d0d4da", rough=0.16, dirt=0.4)
     dark = k.plastic("dark", "#2a2226", rough=0.45)
-    doily = k.paper("doily", "#f6f0e2", age=0.15)
+    doily = k.paper("doily", "#ffd8e8", age=0.15)
 
     # Doily: a disc with a scalloped edge.
     k.cyl("doily", 0.19, 0.003, (0, 0, 0.0015), doily, verts=36, bev=0)
