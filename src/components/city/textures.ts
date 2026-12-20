@@ -18,6 +18,15 @@ export function hash(s: string): number {
   return h >>> 0;
 }
 
+/** Warm lamplight, peach, paper and a little pink and lilac: cosy windows (docs/DESIGN.md §12a). */
+const WINDOW_TONES = [
+  [255, 207, 138],
+  [255, 176, 112],
+  [255, 217, 168],
+  [255, 158, 196],
+  [201, 168, 255],
+];
+
 /** A grid of randomly lit windows, tiled across a facade. */
 export function windowTexture(seed: number, repeatX = 1, repeatY = 1): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -30,8 +39,9 @@ export function windowTexture(seed: number, repeatX = 1, repeatY = 1): THREE.Can
   for (let y = 2; y < c.height - 2; y += 4) {
     for (let x = 2; x < c.width - 2; x += 4) {
       if (rand() < 0.35) {
-        const v = 120 + Math.floor(rand() * 135);
-        g.fillStyle = `rgb(${v},${Math.floor(v * 0.85)},${Math.floor(v * 0.6)})`;
+        const v = 0.55 + rand() * 0.45;
+        const [r, gr, b] = WINDOW_TONES[Math.floor(rand() * WINDOW_TONES.length)];
+        g.fillStyle = `rgb(${Math.floor(r * v)},${Math.floor(gr * v)},${Math.floor(b * v)})`;
         g.fillRect(x, y, 2, 2);
       }
     }
