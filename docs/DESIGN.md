@@ -203,6 +203,11 @@ A grill-me session on "it's cool but not quite right". Where this section confli
 ### Sample picks (2026-12-19, same day)
 From the samples on branch `claude/style-samples-edce77` (`samples/`, dev routes `/dev/look/*`):
 - **Render style: A, illustrated/anime.** Cel shading, ink outlines, bloom, fine grain. Closest to `Inspiration/` and the cheapest of the three to render. About 400 of its draw calls were moon shadows that can be dropped. The baked grime on existing art fights flat shading, so the restyle strips it.
+  - **Plus Borderlands-style inking** (added the same day): heavy hand-inked outlines of varying weight, a comic cel ramp with 2–3 hard bands, sparse hatching in shadows, ink linework and stylised scuffs painted into textures, and bold saturated colour. It blends with the cozy anime warmth rather than replacing it. It informs technique only: no assets, logos or characters from those games.
+  - **Restyle picks (2026-12-20), from in-site comparisons:**
+    - **Render:** warm pass approved. Violet stays in the sky and neon, walls and shadows sit on a neutral slate, and amber comes from lamps, windows and wood.
+    - **Existing props:** rebuilt in anime style A with a neutral palette. Greys become slate or cream, neon keeps its hue, and wood stays warm. Ink baked into textures (B) was dropped, because the render's own ink covers it and it muddies small details.
+    - **Cozy props:** a hybrid. Leaves and blossoms stay plain, and painted ink is used only on hard surfaces (pot hatching, lantern ribs and caps).
 - **Characters: 2D anime sprites** standing in the 3D world, one draw call each. With 360° look they face the camera, so they can read as flat from some angles.
 - **Info cards: neon,** built from the intro sign's bent-glass tubes and metal rack. Watch readability: glowing paragraphs tire the eyes, so keep body text plain.
 - **360° look: dress both sides.** Turning round at any stop must show a finished street or room, never bare ground or sky. Each stop's far side gets built.
