@@ -1,0 +1,82 @@
+---
+/**
+ * Dev-only prop sheet for the cozy set (tools/blender/props/cozy), drawn in
+ * the anime look. Not built for production: the page renders nothing
+ * outside `astro dev` (getStaticPaths returns nothing). Route: /dev/cozy/sheet.
+ */
+import CozySheet from '../../../components/dev/CozySheet';
+export function getStaticPaths() {
+  if (!import.meta.env.DEV) return [];
+  return [{ params: { view: 'sheet' } }];
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Cozy set: prop sheet</title>
+    <style is:global>
+      html,
+      body {
+        margin: 0;
+        background: #1a0e2e;
+        color: #f6eaff;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+      main {
+        max-width: 1700px;
+        margin: 0 auto;
+        padding: 18px 24px 28px;
+      }
+      h1 {
+        font-weight: 500;
+        font-size: 20px;
+        margin: 0 0 10px;
+      }
+      .sheet {
+        position: relative;
+        width: 100%;
+      }
+      .sheet canvas {
+        display: block;
+      }
+      .labels {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        pointer-events: none;
+      }
+      .labels li {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        padding-bottom: 8px;
+        gap: 2px;
+        font-size: 12px;
+        text-align: center;
+      }
+      .labels strong {
+        font-weight: 600;
+        font-size: 14px;
+        text-shadow: 0 1px 3px #1a0e2e;
+      }
+      .labels span {
+        color: #e8cff0;
+        text-shadow: 0 1px 3px #1a0e2e;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Cozy set · blossoms, greenery, lanterns and vertical clutter (anime look)</h1>
+      <CozySheet client:only="react" />
+    </main>
+  </body>
+</html>

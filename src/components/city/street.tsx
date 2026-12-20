@@ -13,6 +13,7 @@ import { setPos, sound } from '../../lib/sound/engine';
 import { honk, playAt, vend } from '../../lib/sound/sfx';
 import { discover } from '../../lib/eggs';
 import { Warm } from './warm';
+import { CozyDressing, planCozyStreet, useCozyLevel, type Keepout } from './cozy';
 import { popup, useHotspot, useSoundReady, worldPos } from './toys';
 
 /**
@@ -741,6 +742,46 @@ function LampStandIns({ lamps }: { lamps: Placed[] }) {
   );
 }
 
+/* ================================================================ cozy dressing */
+
+/** Inputs for the cozy set on main street: storefronts, filler faces, roofs, and what to keep clear. */
+function planCozy(layout: CityLayout, plan: Plan) {
+  const cx = crossStreetX(layout);
+  const jobs = layout.blocks.filter((b) => b.kind === 'job').sort((a, b) => a.x - b.x);
+  const payphone = layout.blocks.find((b) => b.kind === 'payphone');
+  const start = cx + CROSS_HALF + 0.6;
+  const endX = payphone ? payphone.x : (jobs.length ? jobs[jobs.length - 1].x : 0) + 6;
+  const face = (z: number, d: number) => z - Math.sign(z) * (d / 2);
+  const jobFronts = jobs.map((j) => ({ x0: j.x - j.w / 2, x1: j.x + j.w / 2, face: face(j.z, j.d), h: j.h, d: j.d, ry: j.z > 0 ? Math.PI : 0 }));
+  // Open pavement along each side: the street minus the storefronts on it.
+  const lots: { x0: number; x1: number; side: number }[] = [];
+  for (const side of [-1, 1]) {
+    let from = start + 0.6;
+    for (const j of jobs.filter((b) => Math.sign(b.z) === side)) {
+      if (j.x - j.w / 2 - 0.3 > from) lots.push({ x0: from, x1: j.x - j.w / 2 - 0.3, side });
+      from = Math.max(from, j.x + j.w / 2 + 0.3);
+    }
+    if (endX - 1.5 > from) lots.push({ x0: from, x1: endX - 1.5, side });
+  }
+  const keep: Keepout[] = [
+    ...plan.lamps.map((p) => ({ x: p.x, z: p.z, r: 0.6 })),
+    ...plan.poles.map((p) => ({ x: p.x, z: p.z, r: 0.6 })),
+    ...plan.vending.map((p) => ({ x: p.x, z: p.z, r: 1.0 })),
+    ...plan.bollards.map((p) => ({ x: p.x, z: p.z, r: 0.4 })),
+    ...plan.signals.map((p) => ({ x: p.x, z: p.z, r: 0.6 })),
+    ...plan.parked.map((p) => ({ x: p.x, z: p.z, r: 1.1 })),
+    ...plan.standing.map((p) => ({ x: p.x, z: p.z, r: 0.6 })),
+    ...(payphone ? [{ x: payphone.x, z: payphone.z, r: 1.6 }] : []),
+  ];
+  return planCozyStreet({
+    jobs: jobFronts,
+    lots,
+    keep,
+    x0: start + 1,
+    x1: endX - 1,
+  });
+}
+
 /* ================================================================ all */
 
 export function Street({
@@ -760,8 +801,11 @@ export function Street({
 }) {
   const cx = crossStreetX(layout);
   const plan = useMemo(() => planStreet(layout, cityFillers(layout, count).kept, high), [layout, count, high]);
+  const cozyLevel = useCozyLevel(high);
+  const cozy = useMemo(() => planCozy(layout, plan), [layout, plan]);
   return (
     <group>
+      {detail && <CozyDressing plan={cozy} level={cozyLevel} />}
       <Static>
         <CrossStreetRoad cx={cx} wet={wet} />
         <Cables spans={plan.cables} />

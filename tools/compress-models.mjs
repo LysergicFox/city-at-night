@@ -27,7 +27,7 @@ import { modelStats, textureStats } from './model-stats.mjs';
  * close the camera gets: interiors are seen from a metre or two, the street from
  * a few metres, the building kit mostly from far off.
  */
-export const DENSITY = { izakaya: 400, loft: 400, kinoko: 400, street: 256, kit: 192 };
+export const DENSITY = { izakaya: 400, loft: 400, kinoko: 400, street: 256, kit: 192, cozy: 192 };
 const DEFAULT_DENSITY = 400;
 /** Roughness/metalness is soft detail: half the colour map's resolution. */
 const ROUGHNESS_SCALE = 0.5;
