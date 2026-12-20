@@ -13,6 +13,7 @@ import { setPos, sound } from '../../lib/sound/engine';
 import { honk, playAt, vend } from '../../lib/sound/sfx';
 import { discover } from '../../lib/eggs';
 import { Warm } from './warm';
+import { CozyTestStreet } from './cozy';
 import { popup, useHotspot, useSoundReady, worldPos } from './toys';
 
 /**
@@ -760,8 +761,10 @@ export function Street({
 }) {
   const cx = crossStreetX(layout);
   const plan = useMemo(() => planStreet(layout, cityFillers(layout, count).kept, high), [layout, count, high]);
+  const firstJob = useMemo(() => layout.blocks.filter((b) => b.kind === 'job').sort((p, q) => p.x - q.x)[0], [layout]);
   return (
     <group>
+      {detail && firstJob && <CozyTestStreet jobX={firstJob.x} faceZ={firstJob.z + Math.sign(-firstJob.z) * (firstJob.d / 2)} />}
       <Static>
         <CrossStreetRoad cx={cx} wet={wet} />
         <Cables spans={plan.cables} />

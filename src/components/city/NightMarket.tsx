@@ -6,6 +6,7 @@ import type { Block, CityLayout } from '../../data/layout';
 import { JA_SANS, textTexture } from './textures';
 import { FxOnly, LightPool } from './fx';
 import { Prop } from './Prop';
+import { CozyTestMarket } from './cozy';
 
 /**
  * Night market set dressing (docs/DESIGN.md §3): shuttered stalls for future
@@ -35,6 +36,7 @@ export function NightMarket({ layout, sign, detail }: Props) {
 
   return (
     <group>
+      {detail && <CozyTestMarket x0={x0} x1={x1} streetZ={streetZ} />}
       <Static>
         {/* Market street paving */}
         <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0.005, streetZ]}>

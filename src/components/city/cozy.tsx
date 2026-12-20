@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -348,4 +348,97 @@ export function lanternsAlong(spans: Span[], every: number, drop = 0.02, tints =
     }
   }
   return out;
+}
+
+/* ================================================================ style test patch */
+
+/**
+ * `?cozy=plain` or `?cozy=inked`: a small test patch (a cherry tree,
+ * shop-door plants, chōchin and a lantern string) by the first main-street
+ * storefront and in the night market, to compare the plain and inked prop
+ * styles under the live render from the same camera spots. Without the
+ * parameter nothing is drawn; the city-wide placement comes after the pick.
+ */
+export function cozyTestStyle(): 'plain' | 'inked' | null {
+  if (typeof location === 'undefined') return null;
+  const v = new URLSearchParams(location.search).get('cozy');
+  return v === 'plain' || v === 'inked' ? v : null;
+}
+
+function TestPatch({ style, trees, plants, chochin, spans }: { style: 'plain' | 'inked'; trees: Place[]; plants: Place[]; chochin: Place[]; spans: Span[] }) {
+  const ink = style === 'inked' ? '_inked' : '';
+  const hung = useMemo(() => lanternsAlong(spans, 1.1, 0.02), [spans]);
+  const reds = hung.filter((_, i) => i % 2 === 0).map((p) => ({ ...p, tint: undefined }));
+  const rounds = hung.filter((_, i) => i % 2 === 1);
+  return (
+    <>
+      <Cozy src={`blossom_tree${ink}`} at={trees} />
+      <Cozy src={`potted_plant${ink}`} at={plants} />
+      <Cozy src={`lantern_red${ink}`} at={[...chochin, ...reds]} />
+      <Cozy src="lantern_round" at={rounds} glow={1} />
+      <LightStrings spans={spans} />
+      <Petals sources={trees.map((t) => ({ p: t.p, r: 1.6 * (t.s ?? 1), h: 3.8 * (t.s ?? 1) }))} perTree={60} />
+      <CamProbe />
+    </>
+  );
+}
+
+/** Test patch by the first job's storefront (it stands at z = -4, facing +z). */
+export function CozyTestStreet({ jobX, faceZ }: { jobX: number; faceZ: number }) {
+  const style = cozyTestStyle();
+  const patch = useMemo(() => {
+    const z = faceZ + 0.25; // just off the facade
+    return {
+      trees: [{ p: [jobX + 3.3, 0, z + 0.2] as V3, s: 0.72, ry: 0.6 }],
+      plants: [
+        { p: [jobX - 1.15, 0, z] as V3, ry: 0.3 },
+        { p: [jobX + 1.15, 0, z] as V3, ry: -0.4, s: 0.9 },
+        { p: [jobX + 1.75, 0, z + 0.05] as V3, ry: 1.2, s: 0.75 },
+      ],
+      chochin: [
+        { p: [jobX - 1.5, 2.75, z + 0.1] as V3 },
+        { p: [jobX + 1.5, 2.75, z + 0.1] as V3, ry: 0.3 },
+      ],
+      spans: [{ a: [jobX - 2.5, 4.4, faceZ + 0.2] as V3, b: [jobX + 1.5, 4.4, -faceZ - 0.2] as V3, sag: 0.6 }],
+    };
+  }, [jobX, faceZ]);
+  if (!style) return null;
+  return <TestPatch style={style} {...patch} />;
+}
+
+/** Test patch on the night-market street (centre line `streetZ`, shopfronts on its -z side). */
+export function CozyTestMarket({ x0, x1, streetZ }: { x0: number; x1: number; streetZ: number }) {
+  const style = cozyTestStyle();
+  const patch = useMemo(() => {
+    const mid = (x0 + x1) / 2;
+    const front = streetZ - 2.1;
+    return {
+      trees: [{ p: [mid + 4, 0, front - 0.2] as V3, s: 0.8, ry: 2.2 }],
+      plants: [
+        { p: [mid - 3.2, 0, front] as V3 },
+        { p: [mid - 1.9, 0, front] as V3, ry: 0.8, s: 0.85 },
+        { p: [mid + 2.4, 0, front] as V3, ry: -0.6 },
+      ],
+      chochin: [
+        { p: [mid - 2.6, 2.6, front] as V3 },
+        { p: [mid + 1.8, 2.6, front] as V3, ry: 0.4 },
+      ],
+      spans: [{ a: [mid - 5, 4.6, streetZ - 2.2] as V3, b: [mid + 5, 4.6, streetZ + 2.2] as V3, sag: 0.7 }],
+    };
+  }, [x0, x1, streetZ]);
+  if (!style) return null;
+  return <TestPatch style={style} {...patch} />;
+}
+
+/** Dev aid for the test shots: `window.__cozyCam()` gives the camera position and where it looks. */
+function CamProbe() {
+  const { camera } = useThree();
+  useEffect(() => {
+    const w = window as unknown as { __cozyCam?: () => unknown };
+    w.__cozyCam = () => {
+      const d = camera.getWorldDirection(new THREE.Vector3());
+      return { pos: camera.position.toArray().map((n) => +n.toFixed(2)), dir: d.toArray().map((n) => +n.toFixed(2)) };
+    };
+  }, [camera]);
+  return null;
 }
