@@ -2,17 +2,8 @@ import { createPortal } from 'react-dom';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useProgress } from '@react-three/drei';
-import {
-  Bloom,
-  ChromaticAberration,
-  DepthOfField,
-  EffectComposer,
-  N8AO,
-  Noise,
-  ToneMapping,
-  Vignette,
-} from '@react-three/postprocessing';
-import { BlendFunction, ToneMappingMode, type DepthOfFieldEffect } from 'postprocessing';
+import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import { Static } from './Static';
 import { focusFor, type Block, type CityLayout } from '../../data/layout';
@@ -44,13 +35,14 @@ import {
 } from './paths';
 import { attachStops, ScrollRail } from './rail';
 import { attachDragLook, wrap, type Look, type LookAllowed } from './look';
-import { FxContext, Grade, LightPool, NeonEnvironment, patchHeightFog } from './fx';
+import { AnimeGrade, FxContext, Ink, LightPool, patchHeightFog } from './fx';
+import { patchToon } from './toon';
 import { makePuddlesReflect, PUDDLE_TILE, puddleTextures, Rain } from './weather';
 import { SoundScape } from './SoundScape';
 import { Popups } from './toys';
 import { StatsOverlay, StatsProbe } from './Stats';
 import { BudgetLight, LightBudget } from './lights';
-import { ReflectorMaterial } from './reflector';
+import { REFLECT_LAYER, ReflectorMaterial } from './reflector';
 import { Ladder } from './Ladder';
 
 /**
@@ -76,9 +68,16 @@ interface Props {
 
 const DUSK = new THREE.Color('#3a1f4d');
 const NIGHT = new THREE.Color('#05040b');
-/** With fx, the haze is a lifted violet so neon glows through it. */
-const HAZE = new THREE.Color('#1c1030');
+/** With fx, the haze is a lifted dusky grey (a touch of the sky's violet), so neon glows through it and towers melt into the sky without tinting every wall purple. */
+const HAZE = new THREE.Color('#272128');
 const OVERVIEW_OFFSET = new THREE.Vector3(70, 70, 70);
+/**
+ * Where the moonlight comes from. Not the painted moon's direction (that sits
+ * low down main street): high and from the overview's side, so roofs take
+ * the lit band, the faces the overview sees the mid band, and walls across
+ * the street from each other differ, like a painted background.
+ */
+const MOONLIGHT = new THREE.Vector3(0.35, 1, 0.55).normalize().multiplyScalar(100);
 /** World direction that points screen-right from the overview camera. */
 const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 
@@ -104,13 +103,17 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
   const count = high ? 220 : 110;
   // Slow even on the bottom rung: offer the 2D map.
   const [slow, setSlow] = useState(false);
-  // Must run before any material compiles (it patches shared shader chunks).
-  useMemo(() => fx && patchHeightFog(), [fx]);
+  // Must run before any material compiles (they patch shared shader chunks):
+  // the height fog and the cel shading (toon.ts).
+  useMemo(() => {
+    if (!fx) return;
+    patchHeightFog();
+    patchToon();
+  }, [fx]);
   const fxState = useMemo(() => ({ on: fx, high: q.dof }), [fx, q.dof]);
-  // What the camera looks at; depth of field focuses on it.
+  // What the camera looks at (the rain follows it).
   const lookTarget = useMemo(() => new THREE.Vector3(), []);
   const skyTime = useMemo<SkyTime>(() => ({ night: 0.75 }), []);
-  const dof = useRef<DepthOfFieldEffect>(null);
   const path = route.split('#')[0];
   const inside = !!INTERIORS[path];
   const dpr = Math.min(q.dpr, window.devicePixelRatio || 1);
@@ -165,10 +168,30 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
         ) : (
           <fog attach="fog" args={[NIGHT.getHex(), 40, 160]} />
         )}
-        {fx && <NeonEnvironment />}
         <LightBudget count={q.lights}>
-        <ambientLight intensity={0.15} />
-        <hemisphereLight args={['#6b4cff', '#0a0614', 0.35]} />
+        {fx ? (
+          // Style A (docs/DESIGN.md §12a): a warm cream fill, a slate sky fill over
+          // a warm ground bounce, and a soft moon for the cel bands to fall off
+          // from. Amber comes from the lamps and windows; violet from the sky
+          // and the neon. The moon casts no shadow (that
+          // pass was ~400 draw calls in the samples). No environment map: the
+          // toon shading doesn't reflect it.
+          <>
+            <ambientLight intensity={0.45} color="#f0dcc8" />
+            <hemisphereLight args={['#8e94bc', '#3a2e2c', 1.15]} />
+            <directionalLight
+              position={MOONLIGHT.toArray()}
+              intensity={1.2}
+              color="#c8ccf0"
+              ref={(l) => l?.layers.enable(REFLECT_LAYER)}
+            />
+          </>
+        ) : (
+          <>
+            <ambientLight intensity={0.15} />
+            <hemisphereLight args={['#6b4cff', '#0a0614', 0.35]} />
+          </>
+        )}
         {layout.districts.map((d) => (
           <BudgetLight key={d.slug} position={[d.x, 10, d.z]} color={d.neon} intensity={60} distance={30} />
         ))}
@@ -216,32 +239,19 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
         <ReadySignal onReady={onReady} />
         <SoundScape layout={layout} wet={fx} />
         <Popups />
-        <FocusFollow dof={dof} target={lookTarget} />
         </LightBudget>
 
         {/* Effects that aren't enabled render as empty fragments (the composer needs elements). */}
         <EffectComposer multisampling={q.msaa}>
-          {fx && q.ao ? (
-            <N8AO aoRadius={1.2} distanceFalloff={1} intensity={2.2} quality="medium" color="#06030c" />
-          ) : (
-            <></>
-          )}
-          <Bloom mipmapBlur intensity={fx ? 1.6 : 1.3} luminanceThreshold={fx ? 0.6 : 0.55} />
-          {/* Street views only: indoors the rooms are too shallow and it just softens everything. */}
-          {fx && q.dof && !overview && !inside ? (
-            <DepthOfField ref={dof} target={[0, 0, 0]} worldFocusRange={30} bokehScale={1.5} />
-          ) : (
-            <></>
-          )}
-          {fx ? <Grade /> : <></>}
-          {fx ? <ToneMapping mode={ToneMappingMode.AGX} /> : <></>}
-          {fx && q.ca ? (
-            <ChromaticAberration offset={[0.0007, 0.0007]} radialModulation modulationOffset={0.35} />
-          ) : (
-            <></>
-          )}
-          {fx ? <Vignette offset={0.28} darkness={0.62} /> : <></>}
-          {fx ? <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.35} /> : <></>}
+          {/* Style A: ink lines from depth, bloom, a violet-to-peach grade, neutral
+              tone mapping (bright colours), a light vignette and fine grain. Ink
+              keeps its width on high-DPI screens; every rung keeps all of it. */}
+          {fx ? <Ink thickness={Math.min(3, 1.5 * dpr)} strength={0.9} fade={overview ? [90, 220] : [16, 50]} /> : <></>}
+          <Bloom mipmapBlur intensity={fx ? 1.25 : 1.3} luminanceThreshold={fx ? 0.72 : 0.55} radius={fx ? 0.75 : 0.85} />
+          {fx ? <AnimeGrade exposure={1.3} saturation={1.2} /> : <></>}
+          {fx ? <ToneMapping mode={ToneMappingMode.NEUTRAL} /> : <></>}
+          {fx ? <Vignette offset={0.4} darkness={0.35} /> : <></>}
+          {fx ? <Noise blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.22} /> : <></>}
         </EffectComposer>
         </FxContext.Provider>
       </Canvas>
@@ -267,14 +277,6 @@ function SlowOffer({ onMap, onKeep }: { onMap: () => void; onKeep: () => void })
     </div>,
     document.body,
   );
-}
-
-/** Keeps depth of field focused on whatever the camera is looking at. */
-function FocusFollow({ dof, target }: { dof: React.RefObject<DepthOfFieldEffect | null>; target: THREE.Vector3 }) {
-  useFrame(() => {
-    dof.current?.target?.copy(target);
-  });
-  return null;
 }
 
 /**
@@ -577,9 +579,9 @@ function CameraRig({
     sky.copy(DUSK).lerp(NIGHT, night);
     if (scene.background instanceof THREE.Color) scene.background.lerp(sky, k);
     if (scene.fog) {
-      // With fx the haze stays a lifted violet, so the sky glows through it.
+      // With fx the haze stays a lifted dusky grey, so the sky glows through it.
       haze.copy(sky);
-      if (fx) haze.lerp(HAZE, 0.75);
+      if (fx) haze.lerp(HAZE, 0.85);
       scene.fog.color.lerp(haze, k);
     }
   });
@@ -640,7 +642,7 @@ function Ground({
   const reflector = useRef<THREE.Material>(null);
   // Before the first compile: puddles add their reflection as light.
   useLayoutEffect(() => {
-    if (wet && reflector.current) makePuddlesReflect(reflector.current);
+    if (wet && reflector.current) makePuddlesReflect(reflector.current, 0.7);
   }, [wet, reflection]);
   return (
     <group>
@@ -661,7 +663,7 @@ function Ground({
               depthScale={1}
               minDepthThreshold={0.4}
               maxDepthThreshold={1.4}
-              color={wet ? '#17132a' : '#0b0914'}
+              color={wet ? '#18151f' : '#0b0914'}
               metalness={0.6}
               map={puddles?.color}
               roughnessMap={puddles?.roughness}
@@ -669,7 +671,7 @@ function Ground({
           ) : (
             <meshStandardMaterial
               key={wet ? 'wet' : 'dry'}
-              color={wet ? '#17132a' : '#0b0914'}
+              color={wet ? '#18151f' : '#0b0914'}
               roughness={wet ? 0.9 : 0.6}
               metalness={0.4}
               map={puddles?.color}
@@ -681,9 +683,9 @@ function Ground({
         <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0, 0]}>
           <planeGeometry args={[x1 - x0, 3.2]} />
           {wet ? (
-            <meshStandardMaterial color="#141024" roughness={0.35} transparent opacity={0.5} depthWrite={false} />
+            <meshStandardMaterial color="#17151c" roughness={0.35} transparent opacity={0.5} depthWrite={false} />
           ) : (
-            <meshStandardMaterial color="#141024" roughness={0.5} />
+            <meshStandardMaterial color="#17151c" roughness={0.5} />
           )}
         </mesh>
         {dashes.map((x) => (
@@ -736,7 +738,7 @@ function HeroBlock({ block: b, showLabel, labelLayer }: HeroProps) {
           <meshStandardMaterial
             onBeforeCompile={grimeShader}
             customProgramCacheKey={grimeKey}
-            color="#16121f"
+            color="#19171d"
             emissive={lit ? '#ffffff' : '#000000'}
             emissiveMap={windows}
             emissiveIntensity={lit ? 1.2 : 0}

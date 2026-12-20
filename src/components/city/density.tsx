@@ -94,10 +94,11 @@ function patchWindowUvs(material: THREE.MeshStandardMaterial) {
 }
 
 /**
- * Wall grime for the building boxes, in world space so it lines up across
- * instances: concrete panel joints, a seam at every 3 m storey line, dark
- * rain streaks under each floor line, panel-to-panel tint variation and
- * dirt at street level. Roofs are left alone.
+ * Wall detail for the building boxes, in world space so it lines up across
+ * instances. Softened for the anime look (docs/DESIGN.md §12a: flat colour,
+ * no grime): a faint line at every 3 m storey, gentle panel-to-panel tint
+ * variation and a little shade at street level. The old concrete joints and
+ * rain streaks fought the cel shading. Roofs are left alone.
  */
 export function grimeShader(shader: { vertexShader: string; fragmentShader: string }) {
   shader.vertexShader = 'varying vec3 vGrimeWorld;\nvarying vec3 vGrimeNormal;\n' + shader.vertexShader.replace(
@@ -127,7 +128,7 @@ export function grimeShader(shader: { vertexShader: string; fragmentShader: stri
         float col = fract( sin( floor( u * 3.1 ) * 91.7 + cell.y * 13.1 ) * 43758.5453 );
         float streak = smoothstep( 0.55, 1.0, col ) * ( 1.0 - fy ) * ( 1.0 - fy );
         float ground = 1.0 - smoothstep( 0.0, 1.4, gw.y );
-        diffuseColor.rgb *= ( 0.85 + 0.5 * panel ) * ( 1.0 - 0.5 * seam - 0.4 * joint - 0.45 * streak - 0.35 * ground );
+        diffuseColor.rgb *= ( 0.94 + 0.12 * panel ) * ( 1.0 - 0.18 * seam - 0.0 * ( joint + streak ) - 0.12 * ground );
       }
     }`,
   );

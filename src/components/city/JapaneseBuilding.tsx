@@ -110,9 +110,9 @@ export function JapaneseBuilding({ block: b, data, showLabel, labelLayer, near, 
     () => ({
       exterior: new THREE.MeshStandardMaterial({ color: '#1d1418', roughness: 0.9 }),
       trim: new THREE.MeshStandardMaterial({ color: '#2b1c14', roughness: 0.8 }),
-      woodWall: new THREE.MeshStandardMaterial({ color: cedar ? '#b98a66' : '#6b4428', roughness: 0.85, ...(cedar ?? {}) }),
+      woodWall: new THREE.MeshStandardMaterial({ color: cedar ? '#e6d2bc' : '#6b4428', roughness: 0.85, ...(cedar ?? {}) }),
       plaster: new THREE.MeshStandardMaterial({ color: '#d8c8a6', roughness: 0.95 }),
-      floor: new THREE.MeshStandardMaterial({ color: cedar ? '#7a5238' : '#4a2f1d', roughness: 0.7, ...(cedar ?? {}) }),
+      floor: new THREE.MeshStandardMaterial({ color: cedar ? '#b89c84' : '#4a2f1d', roughness: 0.7, ...(cedar ?? {}) }),
       tatami: new THREE.MeshStandardMaterial({ color: '#a7a46a', roughness: 0.95 }),
       counter: new THREE.MeshStandardMaterial({ color: cedar ? '#e0a878' : '#8a5a32', roughness: 0.6, ...(cedar ?? {}) }),
       dark: new THREE.MeshStandardMaterial({ color: '#191213', roughness: 0.8 }),
@@ -208,7 +208,7 @@ function Shell({ mats }: { mats: Mats }) {
       <Box min={[-2, 5.42, D - 0.12]} max={[2, 5.48, D - 0.06]} material={mats.trim} />
 
       {/* Lights: warm izakaya downstairs, softer lamp light upstairs */}
-      <BudgetLight position={[0.8, 3.0, -0.5]} color="#ffb36b" intensity={18} distance={11} decay={2} />
+      <BudgetLight position={[0.8, 3.0, -0.5]} color="#ffb36b" intensity={24} distance={11} decay={2} />
       <BudgetLight position={[LANTERN[0], LOFT_Y + 2.2, LANTERN[1]]} color="#ffd9a0" intensity={lantern ? 14 : 2} distance={9} decay={2} />
     </group>
   );
@@ -395,7 +395,7 @@ function Izakaya({ data, mats, detail, inside, live }: { data: JapaneseBuildingD
       <NeonCloud position={[2.55, 2.95, -3.76]} scale={0.38} color={VIOLET} />
       {/* Kumiko lattice with lanterns glowing behind it, on the left wall behind the counter */}
       <KumikoWall position={[-W + 0.2, 1.75, -2.8]} rotation={[0, Math.PI / 2, 0]} width={2.3} height={3.1} />
-      <BudgetLight position={[-1.6, 2.6, -2.4]} color={PINK} intensity={7} distance={6} decay={2} />
+      <BudgetLight position={[-1.6, 2.6, -2.4]} color={PINK} intensity={3.5} distance={6} decay={2} />
       {/* Cyan spill from the counter's light channels onto the stools */}
       <BudgetLight position={[0.9, 0.6, -1.2]} color="#46e8ff" intensity={2.5} distance={3.5} decay={2} />
       <FxOnly>
