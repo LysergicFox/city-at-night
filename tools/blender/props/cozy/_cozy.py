@@ -24,6 +24,13 @@ PINKS = ["#ffc2dc", "#ff9cc8", "#ffe0ec", "#f584b8", "#ffb0d2"]
 GREENS = ["#6cc860", "#4aa85a", "#8ad870", "#3a8a52", "#a0e080"]
 
 
+def paint(k, name, color, ink=None, **kw):
+    """cel() or, with `ink` (a dict of inked() options), inked()."""
+    if ink is None:
+        return cel(k, name, color, **kw)
+    return inked(k, name, color, **kw, **ink)
+
+
 def cel(k, name, color, shadow=None, ao=0.3, dist=0.15, rough=0.7, metal=0.0, emit=None, strength=0.0):
     """Flat colour, optionally darkened toward `shadow` in crevices."""
     mat, g = k._new(name)
@@ -79,13 +86,15 @@ INK = "#2a1626"
 KEY = (-0.35, -0.55, 0.75)  # key light: upper front left (front is -Y)
 
 
-def inked(k, name, color, shadow=None, ink=INK, ao=0.3, dist=0.15, rough=0.7, metal=0.0, edge=0.012, crease=0.04,
-          hatch=1.0, freq=38.0, leaf=False, puff=False, emit=None, strength=0.0):
+def inked(k, name, color, shadow=None, ink=INK, ao=0.3, dist=0.15, rough=0.7, metal=0.0, edge=0.022, crease=0.04,
+          hatch=1.0, freq=14.0, leaf=False, puff=False, emit=None, strength=0.0):
     """Flat bold colour with painted ink. `edge` is the bevel radius that
     finds convex edges (0 = none), `crease` the AO reach that finds concave
-    ones, `hatch` 0..1 how much shade hatching shows. `leaf` reads a
+    ones, `hatch` 0..1 how much shade hatching shows, `freq` hatch lines
+    per metre. Strokes are sized to survive the cozy set's low texel
+    density (192 px/m after compression): about 2 cm and up. `leaf` reads a
     leaf's 'src' UVs (Batch(uv=True)) for an outline and midrib; `puff`
-    reads a puff's sphere UVs for a broken contour stroke underneath."""
+    reads a puff's sphere UVs for hatching on its underside."""
     mat, g = k._new(name)
     base = color
     occl = g.math("SUBTRACT", 1.0, g.ao(dist))
@@ -105,7 +114,7 @@ def inked(k, name, color, shadow=None, ink=INK, ao=0.3, dist=0.15, rough=0.7, me
     g.link(tc.outputs["Object"], sep.inputs[0])
     diag = g.math("ADD", g.math("ADD", sep.outputs["X"], sep.outputs["Z"]), g.math("MULTIPLY", sep.outputs["Y"], 0.6))
     wav = g.math("MULTIPLY", g.math("SUBTRACT", g.noise(6.0, detail=2), 0.5), 0.35)
-    lines = g.math("LESS_THAN", g.math("FRACT", g.math("ADD", g.math("MULTIPLY", diag, freq), wav)), 0.2)
+    lines = g.math("LESS_THAN", g.math("FRACT", g.math("ADD", g.math("MULTIPLY", diag, freq), wav)), 0.3)
     broken = g.math("GREATER_THAN", g.noise(2.5, detail=2), 0.48)
     mask = g.math("MULTIPLY", g.math("MULTIPLY", lines, broken), g.math("GREATER_THAN", shade, 0.6))
     mask = g.math("MULTIPLY", mask, hatch)
@@ -125,17 +134,15 @@ def inked(k, name, color, shadow=None, ink=INK, ao=0.3, dist=0.15, rough=0.7, me
         # Diamond distance: 0 on the midrib line, 1 on the leaf's edge.
         a = g.math("MULTIPLY", g.math("ABSOLUTE", g.math("SUBTRACT", u, 0.5)), 2.0)
         b = g.math("MAXIMUM", g.math("DIVIDE", g.math("SUBTRACT", v, 0.45), 0.55), g.math("DIVIDE", g.math("SUBTRACT", 0.45, v), 0.45))
-        outline = g.math("GREATER_THAN", g.math("ADD", a, b), 0.84)
-        rib = g.math("MULTIPLY", g.math("LESS_THAN", a, 0.07), g.math("LESS_THAN", v, 0.8))
+        outline = g.math("GREATER_THAN", g.math("ADD", a, b), 0.7)
+        rib = g.math("MULTIPLY", g.math("LESS_THAN", a, 0.13), g.math("LESS_THAN", v, 0.75))
         mask = g.math("MAXIMUM", mask, g.math("MAXIMUM", outline, rib))
     if puff:
-        # A contour under each puff (sphere UVs run 0 at the bottom pole),
-        # broken where noise says so; denser hatching below it.
-        band = g.math("MULTIPLY", g.math("GREATER_THAN", v, 0.3), g.math("LESS_THAN", v, 0.36))
-        skip = g.math("GREATER_THAN", g.noise(3.0, detail=1), 0.42)
-        mask = g.math("MAXIMUM", mask, g.math("MULTIPLY", band, skip))
+        # Hatching on each puff's underside (sphere UVs run 0 at the bottom
+        # pole). A latitude contour stroke was tried and read as scan lines;
+        # the screen-space ink draws the scalloped outline instead.
         under = g.math("MULTIPLY", g.math("LESS_THAN", v, 0.3), g.math("MULTIPLY", lines, hatch))
-        mask = g.math("MAXIMUM", mask, under)
+        mask = g.math("MAXIMUM", mask, g.math("MULTIPLY", under, broken))
     base = g.mix(mask, base, ink)
     em = None
     if emit:
@@ -161,9 +168,12 @@ class Batch:
     """Many small pieces in one mesh with one material: leaves, puffs, petals,
     flowers, limbs. Far cheaper to build than one Blender object each."""
 
-    def __init__(self, k, name, mat, smooth=False):
+    def __init__(self, k, name, mat, smooth=False, uv=False):
         self.k, self.name, self.mat, self.smooth = k, name, mat, smooth
         self.bm = bmesh.new()
+        # 'src' UVs for inked materials: leaf-local for leaves, sphere UVs
+        # for puffs (build.py keeps a part's 'src' map through the bake).
+        self.uv = self.bm.loops.layers.uv.new("src") if uv else None
 
     def ico(self, loc, r, subdiv=1, scale=(1, 1, 1), rot=(0, 0, 0)):
         m = Matrix.LocRotScale(Vector(loc), Euler(rot), Vector(scale) * r)
@@ -173,7 +183,7 @@ class Batch:
         """A low UV sphere: about 70 triangles with a round silhouette
         (an icosphere's reads as a hexagon under ink outlines)."""
         m = Matrix.LocRotScale(Vector(loc), Euler(rot), Vector(scale) * r)
-        bmesh.ops.create_uvsphere(self.bm, u_segments=segs, v_segments=rings, radius=1.0, matrix=m)
+        bmesh.ops.create_uvsphere(self.bm, u_segments=segs, v_segments=rings, radius=1.0, matrix=m, calc_uvs=self.uv is not None)
 
     def limb(self, a, b, r0, r1, segs=7):
         """A tapered cylinder from a (radius r0) to b (radius r1)."""
@@ -203,8 +213,13 @@ class Batch:
         left = p + u * (length * 0.45) - s * width + n * f
         right = p + u * (length * 0.45) + s * width + n * f
         bv = [self.bm.verts.new(v) for v in (base, right, tip, left)]
-        self.bm.faces.new((bv[0], bv[1], bv[2]))
-        self.bm.faces.new((bv[0], bv[2], bv[3]))
+        f1 = self.bm.faces.new((bv[0], bv[1], bv[2]))
+        f2 = self.bm.faces.new((bv[0], bv[2], bv[3]))
+        if self.uv is not None:
+            uvs = {bv[0]: (0.5, 0.0), bv[1]: (1.0, 0.45), bv[2]: (0.5, 1.0), bv[3]: (0.0, 0.45)}
+            for f in (f1, f2):
+                for loop in f.loops:
+                    loop[self.uv].uv = uvs[loop.vert]
 
     def blade(self, loc, direction, length, width, bend=0.0, side=(1, 0, 0)):
         """A long thin blade (snake plant, grass): 3 segments, bending toward `side`."""
@@ -254,11 +269,17 @@ class Batch:
 class Palette:
     """One Batch per colour: scatter pieces across a few shades."""
 
-    def __init__(self, k, name, colors, shadow=None, ao=0.3, dist=0.15, rough=0.75, smooth=False, emit=0.0):
+    def __init__(self, k, name, colors, shadow=None, ao=0.3, dist=0.15, rough=0.75, smooth=False, emit=0.0, ink=None):
+        """`ink`: None for clean cel colour, or keyword arguments for inked()
+        (an empty dict inks with the defaults)."""
         self.batches = []
         for i, c in enumerate(colors):
-            mat = cel(k, f"{name}{i}", c, shadow=shadow, ao=ao, dist=dist, rough=rough, emit=c if emit else None, strength=emit)
-            self.batches.append(Batch(k, f"{name}{i}", mat, smooth))
+            if ink is None:
+                mat = cel(k, f"{name}{i}", c, shadow=shadow, ao=ao, dist=dist, rough=rough, emit=c if emit else None, strength=emit)
+            else:
+                mat = inked(k, f"{name}{i}", c, shadow=shadow, ao=ao, dist=dist, rough=rough, emit=c if emit else None, strength=emit, **ink)
+            uv = ink is not None and (ink.get("leaf") or ink.get("puff"))
+            self.batches.append(Batch(k, f"{name}{i}", mat, smooth, uv=bool(uv)))
 
     def pick(self, rng):
         return self.batches[int(rng.random() * len(self.batches)) % len(self.batches)]

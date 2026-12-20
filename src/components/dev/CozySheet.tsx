@@ -31,13 +31,16 @@ export interface CozyItem {
 
 const ITEMS: CozyItem[] = [
   { file: 'cozy/blossom_tree.glb', label: 'Cherry tree', note: '4.7 m across · tree grate, fallen petals' },
+  { file: 'cozy/blossom_tree_inked.glb', label: 'Cherry tree (inked)', note: 'Comic variant · inked contours, hatching, fatter trunk' },
   { file: 'cozy/blossom_planter.glb', label: 'Young cherry', note: '2.6 m · slatted planter for narrow pavements' },
   { file: 'cozy/potted_plant.glb', label: 'Shop-door plant', note: '0.8 m · glazed teal pot, broad leaves' },
+  { file: 'cozy/potted_plant_inked.glb', label: 'Shop-door plant (inked)', note: 'Comic variant · outlined leaves, midribs' },
   { file: 'cozy/pot_cluster.glb', label: 'Doorstep garden', note: 'Snake plant, pothos, succulents, watering can' },
   { file: 'cozy/flower_box.glb', label: 'Flower box', note: '1 m · for sills and balcony rails' },
   { file: 'cozy/ivy_drape.glb', label: 'Hanging ivy', note: 'Spills over ledges and roof edges', turn: 0.45 },
   { file: 'cozy/ivy_climb.glb', label: 'Climbing ivy', note: '2.4 m up a wall from the pavement', turn: 0.45 },
   { file: 'cozy/lantern_red.glb', label: 'Red chōchin', note: '祭 both sides · shop fronts and strings' },
+  { file: 'cozy/lantern_red_inked.glb', label: 'Red chōchin (inked)', note: 'Comic variant · wavering ink ribs, chunkier caps' },
   { file: 'cozy/lantern_round.glb', label: 'Round lantern', note: 'Tinted per copy in code · strings' },
   { file: 'cozy/balcony_garden.glb', label: 'Balcony garden', note: 'Pots, flower box, blind, laundry', turn: 0.3 },
   { file: 'cozy/outdoor_stair.glb', label: 'Outdoor stair', note: 'One storey up a facade, pots on the steps', turn: 0.3 },
@@ -195,9 +198,11 @@ function Rig({ rows }: { rows: number }) {
 
 export default function CozySheet() {
   // ?only=lantern,ivy shows just the matching items (close-ups).
-  const only = new URLSearchParams(location.search).get('only')?.toLowerCase().split(',');
+  // ?cols=2 sets the column count (side-by-side comparisons).
+  const q = new URLSearchParams(location.search);
+  const only = q.get('only')?.toLowerCase().split(',');
   const items = only ? ITEMS.filter((it) => only.some((o) => it.label.toLowerCase().includes(o))) : ITEMS;
-  cols = Math.min(COLS, items.length);
+  cols = Math.min(Number(q.get('cols')) || COLS, items.length);
   const rows = Math.ceil(items.length / cols);
   return (
     <div className="sheet" style={{ aspectRatio: `${cols} / ${rows}` }}>
