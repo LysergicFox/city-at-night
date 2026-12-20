@@ -6,7 +6,7 @@ import type { Block, CityLayout } from '../../data/layout';
 import { JA_SANS, textTexture } from './textures';
 import { FxOnly, LightPool } from './fx';
 import { Prop } from './Prop';
-import { CozyTestMarket } from './cozy';
+import { CozyDressing, planCozyMarket, useCozyLevel } from './cozy';
 
 /**
  * Night market set dressing (docs/DESIGN.md §3): shuttered stalls for future
@@ -36,7 +36,7 @@ export function NightMarket({ layout, sign, detail }: Props) {
 
   return (
     <group>
-      {detail && <CozyTestMarket x0={x0} x1={x1} streetZ={streetZ} />}
+      {detail && <MarketCozy market={market} marketBlocks={marketBlocks} x0={x0} x1={x1} streetZ={streetZ} />}
       <Static>
         {/* Market street paving */}
         <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0.005, streetZ]}>
@@ -59,6 +59,29 @@ export function NightMarket({ layout, sign, detail }: Props) {
       </Static>
     </group>
   );
+}
+
+/** The cozy set on the market street (trees, plants, chōchin, festoons). */
+function MarketCozy({ market, marketBlocks, x0, x1, streetZ }: { market: { z: number }; marketBlocks: Block[]; x0: number; x1: number; streetZ: number }) {
+  const level = useCozyLevel(true);
+  const plan = useMemo(
+    () =>
+      planCozyMarket({
+        buildings: marketBlocks.filter((b) => b.kind !== 'stall'),
+        stalls: marketBlocks.filter((b) => b.kind === 'stall'),
+        streetZ,
+        x0,
+        x1,
+        // The food cart, the market sign and the vending machines.
+        keep: [
+          { x: x0 + 1.6, z: streetZ + 0.2, r: 1.4 },
+          { x: x0 + 0.4, z: streetZ + 2.6, r: 1.0 },
+          { x: x1 - 1.4, z: market.z + 2.4, r: 1.4 },
+        ],
+      }),
+    [marketBlocks, streetZ, x0, x1, market.z],
+  );
+  return <CozyDressing plan={plan} level={level} />;
 }
 
 /** A sagging string of lanterns between two poles. */

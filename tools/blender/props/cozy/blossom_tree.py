@@ -36,13 +36,12 @@ def grow(rng, limbs, tips, mids, start, direction, length, r, depth):
         grow(rng, limbs, tips, mids, end, d, length * (0.72 + rng.random() * 0.14), r * 0.64, depth - 1)
 
 
-def build(k, ink=False):
-    """`ink`: the inked comic variant (blossom_tree_inked): painted ink and
-    hatching, a chunkier trunk and fatter clouds."""
+def build(k):
+    """Hybrid style: plain blossoms and bark, inked grate and kerb."""
     rng = c.rng_for(k)
-    F = 1.3 if ink else 1.0  # trunk chunkiness
-    P = 1.12 if ink else 1.0  # cloud size
-    bark = c.paint(k, "bark", "#5b3444", shadow="#2a1424", ao=0.45, dist=0.2, rough=0.85, ink=dict(edge=0, crease=0.08, freq=12.0) if ink else None)
+    F = 1.0  # trunk thickness
+    P = 1.0  # cloud size
+    bark = c.paint(k, "bark", "#5b3444", shadow="#2a1424", ao=0.45, dist=0.2, rough=0.85)
     limbs = c.Batch(k, "limbs", bark)
     tips, mids = [], []
     # A kinked trunk that forks low into a few heavy limbs.
@@ -55,7 +54,7 @@ def build(k, ink=False):
     grow(rng, limbs, tips, mids, trunk_top, Vector((0.0, 0.0, 1)), 1.2, 0.15 * F, 3)
     limbs.done()
 
-    bloom = c.Palette(k, "bloom", c.PINKS, shadow="#c03a78", ao=0.55, dist=0.5, rough=0.8, emit=0.18, smooth=True, ink=dict(puff=True, edge=0, crease=0.1, hatch=1.0, freq=8.0) if ink else None)
+    bloom = c.Palette(k, "bloom", c.PINKS, shadow="#c03a78", ao=0.55, dist=0.5, rough=0.8, emit=0.18, smooth=True)
     # Clouds round each branch tip, one hanging lower to scallop the
     # underside, and smaller ones along the inner limbs.
     for tip, d in tips:
@@ -78,9 +77,9 @@ def build(k, ink=False):
     bloom.done()
 
     # Tree grate and a carpet of fallen petals.
-    iron = c.paint(k, "grate", "#3a2f4a", rough=0.5, metal=0.3, ink=dict(edge=0.015, hatch=0) if ink else None)
+    iron = c.hard(k, "grate", "#34363e", rough=0.5, metal=0.3, hatch=0)
     k.cyl("grate", 0.62, 0.03, (0, 0, 0.015), iron, verts=24, bev=0.006)
-    stone = c.paint(k, "kerb", "#b9a9c6", shadow="#6b5a82", ao=0.3, ink=dict(edge=0, crease=0.05) if ink else None)
+    stone = c.hard(k, "kerb", "#b4aea4", shadow="#6a665e", ao=0.3, crease=0.05)
     ring = [(0.66 * math.cos(a), 0.66 * math.sin(a), 0.04) for a in (i / 24 * math.tau for i in range(24))]
     k.tube("kerb", ring, 0.05, stone, resolution=2, bevel_res=1, closed=True)
     petals = c.Palette(k, "fallen", ["#ffc2dc", "#ffe0ec", "#ff9cc8"], ao=0)

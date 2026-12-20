@@ -18,11 +18,11 @@ TEX = 512
 
 def build(k):
     rng = c.rng_for(k)
-    soil = c.cel(k, "soil", "#4a2c38", rough=0.95)
-    terracotta = c.cel(k, "terracotta", "#e07a52", shadow="#9a3e34", ao=0.35)
-    cream = c.cel(k, "cream", "#f3e6c8", shadow="#b09080", ao=0.3, rough=0.35)
-    blue = c.cel(k, "blue", "#5a7fd6", shadow="#2e3f8a", ao=0.3, rough=0.3)
-    plank = c.cel(k, "plank", "#b37a52", shadow="#6a3e30", ao=0.35)
+    soil = c.cel(k, "soil", "#4a3428", rough=0.95)
+    terracotta = c.hard(k, "terracotta", "#e07a52", shadow="#9a3e34", ao=0.35)
+    cream = c.hard(k, "cream", "#f3e6c8", shadow="#b09080", ao=0.3, rough=0.35)
+    blue = c.hard(k, "blue", "#5a7fd6", shadow="#2e3f8a", ao=0.3, rough=0.3)
+    plank = c.hard(k, "plank", "#b37a52", shadow="#6a3e30", ao=0.35)
 
     # Low step of two planks on blocks.
     for y in (-0.08, 0.08):
@@ -76,7 +76,7 @@ def build(k):
         flowers.pick(rng).ico((0.26 + math.cos(a) * 0.05, -0.12 + math.sin(a) * 0.05, Z + 0.18 + rng.random() * 0.04), 0.018, subdiv=0)
 
     # Watering can on the ground beside the step.
-    can = c.cel(k, "can", "#ffb03a", shadow="#b8602a", ao=0.25, rough=0.35)
+    can = c.hard(k, "can", "#ffb03a", shadow="#b8602a", ao=0.25, rough=0.35)
     k.cyl("can", 0.07, 0.15, (0.48, -0.2, 0.075), can, verts=16, bev=0.008)
     k.poly_tube("spout", [(0.42, -0.2, 0.05), (0.32, -0.2, 0.17)], 0.012, can, bevel_res=1)
     k.tube("handle", [(0.53, -0.2, 0.1), (0.55, -0.2, 0.19), (0.48, -0.2, 0.2), (0.43, -0.2, 0.15)], 0.008, can, resolution=4, bevel_res=1)

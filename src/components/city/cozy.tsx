@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -350,95 +350,283 @@ export function lanternsAlong(spans: Span[], every: number, drop = 0.02, tints =
   return out;
 }
 
-/* ================================================================ style test patch */
+/* ================================================================ city dressing */
 
-/**
- * `?cozy=plain` or `?cozy=inked`: a small test patch (a cherry tree,
- * shop-door plants, chōchin and a lantern string) by the first main-street
- * storefront and in the night market, to compare the plain and inked prop
- * styles under the live render from the same camera spots. Without the
- * parameter nothing is drawn; the city-wide placement comes after the pick.
- */
-export function cozyTestStyle(): 'plain' | 'inked' | null {
-  if (typeof location === 'undefined') return null;
-  const v = new URLSearchParams(location.search).get('cozy');
-  return v === 'plain' || v === 'inked' ? v : null;
+export type CozyModel =
+  | 'blossom_tree'
+  | 'blossom_planter'
+  | 'potted_plant'
+  | 'pot_cluster'
+  | 'flower_box'
+  | 'ivy_climb'
+  | 'ivy_drape'
+  | 'lantern_red'
+  | 'ac_pair'
+  | 'pipe_run'
+  | 'sign_stack'
+  | 'balcony_garden'
+  | 'outdoor_stair'
+  | 'rooftop_deck';
+
+/** Everything the cozy set draws in one district. */
+export interface CozyPlan {
+  at: Partial<Record<CozyModel, Place[]>>;
+  /** Strings of warm bulbs. */
+  bulbs: Span[];
+  /** Strings of lanterns (red chōchin and tinted round ones, alternating). */
+  lanterns: Span[];
 }
 
-function TestPatch({ style, trees, plants, chochin, spans }: { style: 'plain' | 'inked'; trees: Place[]; plants: Place[]; chochin: Place[]; spans: Span[] }) {
-  const ink = style === 'inked' ? '_inked' : '';
-  const hung = useMemo(() => lanternsAlong(spans, 1.1, 0.02), [spans]);
-  const reds = hung.filter((_, i) => i % 2 === 0).map((p) => ({ ...p, tint: undefined }));
-  const rounds = hung.filter((_, i) => i % 2 === 1);
+const emptyPlan = (): CozyPlan => ({ at: {}, bulbs: [], lanterns: [] });
+const put = (plan: CozyPlan, m: CozyModel, p: Place) => (plan.at[m] ??= []).push(p);
+
+/**
+ * How much of each kind survives on a level. Phones keep the trees and
+ * lanterns that set the mood and lose about half the small clutter;
+ * the bottom rung keeps a light scattering.
+ */
+const KEEP: Record<CozyLevel, Partial<Record<CozyModel, number>> & { other: number; bulbs: number; lanterns: number; petals: number }> = {
+  full: { other: 1, bulbs: 1, lanterns: 1, petals: 80 },
+  phone: { blossom_tree: 1, lantern_red: 1, other: 0.55, bulbs: 0.5, lanterns: 1, petals: 28 },
+  lean: { blossom_tree: 0.5, lantern_red: 0.6, other: 0.3, bulbs: 0, lanterns: 0.5, petals: 0 },
+};
+
+export function thinPlan(plan: CozyPlan, level: CozyLevel): CozyPlan {
+  const k = KEEP[level];
+  const at: CozyPlan['at'] = {};
+  for (const [m, list] of Object.entries(plan.at) as [CozyModel, Place[]][]) at[m] = thin(list, k[m] ?? k.other);
+  return { at, bulbs: thin(plan.bulbs, k.bulbs), lanterns: thin(plan.lanterns, k.lanterns) };
+}
+
+/** Width of the x bands a district's copies are split into, so frustum culling drops what's behind the camera. */
+const BAND = 14;
+/** Bands further than this from the camera aren't drawn. */
+const FAR = 42;
+
+/**
+ * Draws a cozy plan: each model instanced once per x band (one draw call
+ * per model per band), lantern and bulb strings, and petals under the trees.
+ */
+export function CozyDressing({ plan, level }: { plan: CozyPlan; level: CozyLevel }) {
+  const thinned = useMemo(() => thinPlan(plan, level), [plan, level]);
+  const bands = useMemo(() => {
+    const out: { key: string; src: CozyModel; at: Place[]; c: THREE.Vector3 }[] = [];
+    for (const [src, list] of Object.entries(thinned.at) as [CozyModel, Place[]][]) {
+      const by = new Map<number, Place[]>();
+      for (const p of list) {
+        const b = Math.floor(p.p[0] / BAND);
+        if (!by.has(b)) by.set(b, []);
+        by.get(b)!.push(p);
+      }
+      for (const [b, at] of by) {
+        const c = new THREE.Vector3();
+        for (const p of at) c.add(tmpP.set(...p.p));
+        out.push({ key: `${src}:${b}`, src, at, c: c.divideScalar(at.length) });
+      }
+    }
+    return out;
+  }, [thinned]);
+  const hung = useMemo(() => lanternsAlong(thinned.lanterns, 0.9, 0.02), [thinned.lanterns]);
+  const reds = useMemo(() => hung.filter((_, i) => i % 3 === 0).map(({ tint: _t, ...p }) => p), [hung]);
+  const rounds = useMemo(() => hung.filter((_, i) => i % 3 !== 0), [hung]);
+  const trees = thinned.at.blossom_tree ?? [];
+  const petals = KEEP[level].petals;
+  // Bands far from the camera are switched off (no draw calls), so a
+  // district's dressing costs nothing when the camera is in another one.
+  const groups = useRef<(THREE.Group | null)[]>([]);
+  useFrame(({ camera }) => {
+    bands.forEach((b, i) => {
+      const g = groups.current[i];
+      if (g) g.visible = camera.position.distanceTo(b.c) < FAR;
+    });
+  });
   return (
-    <>
-      <Cozy src={`blossom_tree${ink}`} at={trees} />
-      <Cozy src={`potted_plant${ink}`} at={plants} />
-      <Cozy src={`lantern_red${ink}`} at={[...chochin, ...reds]} />
+    <group>
+      {bands.map((b, i) => (
+        <group key={b.key} ref={(g) => void (groups.current[i] = g)}>
+          <Cozy src={b.src} at={b.at} />
+        </group>
+      ))}
+      <Cozy src="lantern_red" at={reds} />
       <Cozy src="lantern_round" at={rounds} glow={1} />
-      <LightStrings spans={spans} />
-      <Petals sources={trees.map((t) => ({ p: t.p, r: 1.6 * (t.s ?? 1), h: 3.8 * (t.s ?? 1) }))} perTree={60} />
-      <CamProbe />
-    </>
+      {thinned.bulbs.length > 0 && <LightStrings spans={thinned.bulbs} />}
+      {thinned.lanterns.length > 0 && <Wires spans={thinned.lanterns} />}
+      {petals > 0 && trees.length > 0 && <Petals sources={trees.map((t) => ({ p: t.p, r: 2.2 * (t.s ?? 1), h: 4.2 * (t.s ?? 1) }))} perTree={petals} />}
+    </group>
   );
 }
 
-/** Test patch by the first job's storefront (it stands at z = -4, facing +z). */
-export function CozyTestStreet({ jobX, faceZ }: { jobX: number; faceZ: number }) {
-  const style = cozyTestStyle();
-  const patch = useMemo(() => {
-    const z = faceZ + 0.25; // just off the facade
-    return {
-      trees: [{ p: [jobX + 3.3, 0, z + 0.2] as V3, s: 0.72, ry: 0.6 }],
-      plants: [
-        { p: [jobX - 1.15, 0, z] as V3, ry: 0.3 },
-        { p: [jobX + 1.15, 0, z] as V3, ry: -0.4, s: 0.9 },
-        { p: [jobX + 1.75, 0, z + 0.05] as V3, ry: 1.2, s: 0.75 },
-      ],
-      chochin: [
-        { p: [jobX - 1.5, 2.75, z + 0.1] as V3 },
-        { p: [jobX + 1.5, 2.75, z + 0.1] as V3, ry: 0.3 },
-      ],
-      spans: [{ a: [jobX - 2.5, 4.4, faceZ + 0.2] as V3, b: [jobX + 1.5, 4.4, -faceZ - 0.2] as V3, sag: 0.6 }],
-    };
-  }, [jobX, faceZ]);
-  if (!style) return null;
-  return <TestPatch style={style} {...patch} />;
+/** Something on the street to keep cozy props away from (lamp, vending machine, bollard...). */
+export interface Keepout {
+  x: number;
+  z: number;
+  r: number;
 }
 
-/** Test patch on the night-market street (centre line `streetZ`, shopfronts on its -z side). */
-export function CozyTestMarket({ x0, x1, streetZ }: { x0: number; x1: number; streetZ: number }) {
-  const style = cozyTestStyle();
-  const patch = useMemo(() => {
-    const mid = (x0 + x1) / 2;
-    const front = streetZ - 2.1;
-    return {
-      trees: [{ p: [mid + 4, 0, front - 0.2] as V3, s: 0.8, ry: 2.2 }],
-      plants: [
-        { p: [mid - 3.2, 0, front] as V3 },
-        { p: [mid - 1.9, 0, front] as V3, ry: 0.8, s: 0.85 },
-        { p: [mid + 2.4, 0, front] as V3, ry: -0.6 },
-      ],
-      chochin: [
-        { p: [mid - 2.6, 2.6, front] as V3 },
-        { p: [mid + 1.8, 2.6, front] as V3, ry: 0.4 },
-      ],
-      spans: [{ a: [mid - 5, 4.6, streetZ - 2.2] as V3, b: [mid + 5, 4.6, streetZ + 2.2] as V3, sag: 0.7 }],
-    };
-  }, [x0, x1, streetZ]);
-  if (!style) return null;
-  return <TestPatch style={style} {...patch} />;
+/** A building face fronting a street: its x extent, where its face is, and the outward turn. */
+export interface Frontage {
+  x0: number;
+  x1: number;
+  /** The face plane (z), and its height. */
+  face: number;
+  h: number;
+  /** Turn about Y that faces the street (models face +z at 0). */
+  ry: number;
 }
 
-/** Dev aid for the test shots: `window.__cozyCam()` gives the camera position and where it looks. */
-function CamProbe() {
-  const { camera } = useThree();
-  useEffect(() => {
-    const w = window as unknown as { __cozyCam?: () => unknown };
-    w.__cozyCam = () => {
-      const d = camera.getWorldDirection(new THREE.Vector3());
-      return { pos: camera.position.toArray().map((n) => +n.toFixed(2)), dir: d.toArray().map((n) => +n.toFixed(2)) };
-    };
-  }, [camera]);
-  return null;
+const clear = (keep: Keepout[], x: number, z: number, r: number) => keep.every((k) => Math.hypot(k.x - x, k.z - z) > k.r + r);
+
+/**
+ * Main street dressing. The street is short: two storefronts on opposite
+ * sides with open lots between and across from them. Storefronts get plants
+ * by the door, chōchin, climbing ivy, AC units and pipes up their side
+ * walls, a balcony and roof decks; the open lots get cherry trees, young
+ * cherries in planters and pot clusters, set back past the lamp line
+ * (|z| ≈ 3) so the walking lines (|z| ≈ 1.3) and the camera (|z| ≤ 1.2,
+ * eye 2.2 m) stay clear. Bulb and lantern strings zigzag overhead.
+ */
+export function planCozyStreet({
+  jobs,
+  lots,
+  keep,
+  x0,
+  x1,
+}: {
+  /** Storefronts, with how deep they run back from the face. */
+  jobs: (Frontage & { d: number })[];
+  /** Open stretches of pavement along each side (side: -1 south, +1 north). */
+  lots: { x0: number; x1: number; side: number }[];
+  keep: Keepout[];
+  /** The stretch of street to string lights over. */
+  x0: number;
+  x1: number;
+}): CozyPlan {
+  const plan = emptyPlan();
+  const rand = mulberry32(2412);
+  const out = (f: Frontage) => (f.ry === 0 ? 1 : -1); // +z for south faces
+  const onFace = (f: Frontage, x: number, off: number, y = 0): V3 => [x, y, f.face + out(f) * off];
+
+  jobs.forEach((j, i) => {
+    const cx = (j.x0 + j.x1) / 2;
+    const back = -out(j); // into the building
+    for (const dx of [-1.15, 1.15]) put(plan, 'potted_plant', { p: onFace(j, cx + dx, 0.32), ry: rand() * 6.28, s: 0.9 + rand() * 0.15 });
+    for (const dx of [-0.95, 0.95]) put(plan, 'lantern_red', { p: onFace(j, cx + dx, 0.24, 3.05), ry: j.ry });
+    put(plan, 'ivy_climb', { p: onFace(j, i % 2 ? j.x1 - 0.7 : j.x0 + 0.7, 0.01), ry: j.ry, s: 1 + rand() * 0.2 });
+    if (j.h >= 7) {
+      put(plan, 'balcony_garden', { p: onFace(j, cx, 0, 4.1), ry: j.ry, s: 0.95 });
+      put(plan, 'ivy_drape', { p: onFace(j, i % 2 ? j.x0 + 0.8 : j.x1 - 0.8, 0.02, j.h - 0.05), ry: j.ry });
+    }
+    // Side walls, facing the open lots: AC units, a pipe run, ivy.
+    for (const sx of [-1, 1]) {
+      const x = sx < 0 ? j.x0 : j.x1;
+      const ry = sx < 0 ? -Math.PI / 2 : Math.PI / 2;
+      const z = j.face + back * 1.1;
+      put(plan, 'ac_pair', { p: [x, 2.7 + ((i + sx + 2) % 2) * 0.9, z + back * 0.9], ry });
+      put(plan, sx < 0 ? 'pipe_run' : 'ivy_climb', { p: [x, 0, z], ry, s: sx < 0 ? 1 : 1.15 });
+      if (j.h >= 6.5) put(plan, 'sign_stack', { p: [x, 3.2, j.face + back * 0.45], ry });
+    }
+    // A deck on the roof.
+    put(plan, 'rooftop_deck', { p: [cx, j.h, j.face + back * (j.d / 2)], ry: j.ry + (i % 2 ? 0.2 : -0.2) });
+  });
+
+  // Open lots: a rhythm of tree, pots, young cherry, pots... along each side.
+  lots.forEach((lot, li) => {
+    let n = li;
+    for (let x = lot.x0 + 0.9; x < lot.x1 - 0.6; x += 2.5, n++) {
+      const z = lot.side * 3.0;
+      const kind = n % 3;
+      if (kind === 0 && clear(keep, x, z, 1.2)) {
+        put(plan, 'blossom_tree', { p: [x, 0, z + lot.side * 0.3], ry: rand() * 6.28, s: 0.6 + rand() * 0.06 });
+        keep.push({ x, z, r: 1.0 });
+      } else if (kind === 2 && clear(keep, x, z, 0.8)) {
+        put(plan, 'blossom_planter', { p: [x, 0, z], ry: rand() * 6.28, s: 0.82 });
+      } else if (clear(keep, x, lot.side * 2.45, 0.6)) {
+        put(plan, n % 2 ? 'pot_cluster' : 'potted_plant', { p: [x, 0, lot.side * 2.45], ry: lot.side > 0 ? Math.PI : 0, s: 0.95 });
+      }
+    }
+  });
+
+  // Overhead: strings zigzag across the street, alternating bulbs and lanterns,
+  // high enough (≥ 3.4 m at their lowest) to clear the walking camera.
+  let k = 0;
+  for (let x = x0; x < x1 - 2; x += 3.6, k++) {
+    const s: Span = { a: [x, 4.7, k % 2 ? 2.05 : -2.05], b: [x + 2.6, 4.5, k % 2 ? -2.05 : 2.05], sag: 0.55 };
+    if (k % 2) plan.lanterns.push({ ...s, a: [s.a[0], 4.9, s.a[2]], b: [s.b[0], 4.8, s.b[2]], sag: 0.4 });
+    else plan.bulbs.push(s);
+  }
+  return plan;
+}
+
+/**
+ * Night-market dressing: trees in the gaps between the hobby buildings,
+ * plants and pot clusters along the shopfronts, chōchin on the stalls,
+ * AC units and pipes on the side walls, and bulb festoons along the fronts.
+ */
+export function planCozyMarket({
+  buildings,
+  stalls,
+  streetZ,
+  x0,
+  x1,
+  keep,
+}: {
+  buildings: { x: number; z: number; w: number; d: number; h: number }[];
+  stalls: { x: number; z: number; w: number; d: number; h: number }[];
+  streetZ: number;
+  x0: number;
+  x1: number;
+  keep: Keepout[];
+}): CozyPlan {
+  const plan = emptyPlan();
+  const rand = mulberry32(977);
+  const sorted = [...buildings].sort((a, b) => a.x - b.x);
+  sorted.forEach((b, i) => {
+    const front = b.z + b.d / 2;
+    // Plants at both corners of the shopfront, a pot cluster at one.
+    for (const sx of [-1, 1]) {
+      const x = b.x + sx * (b.w / 2 - 0.45);
+      if (clear(keep, x, front + 0.3, 0.5)) put(plan, 'potted_plant', { p: [x, 0, front + 0.3], ry: rand() * 6.28 });
+    }
+    const cx = b.x + (i % 2 ? -1 : 1) * (b.w / 2 - 1.5);
+    if (clear(keep, cx, front + 0.3, 0.6)) put(plan, 'pot_cluster', { p: [cx, 0, front + 0.28], ry: 0, s: 0.9 });
+    // Side walls into the gaps: AC units and a pipe run.
+    put(plan, 'ac_pair', { p: [b.x + b.w / 2, 3.1, b.z + b.d / 2 - 1.6], ry: Math.PI / 2 });
+    // The outer wall gets a pipe run; walls facing a gap get an outdoor stair up to the first floor.
+    if (i === 0) put(plan, 'pipe_run', { p: [b.x - b.w / 2, 0, b.z + b.d / 2 - 1.2], ry: -Math.PI / 2 });
+    else put(plan, 'outdoor_stair', { p: [b.x - b.w / 2, 0, b.z - 0.6], ry: -Math.PI / 2 });
+    // A tree in the gap after this building, set back from the street.
+    const next = sorted[i + 1];
+    if (next) {
+      const gx = (b.x + b.w / 2 + (next.x - next.w / 2)) / 2;
+      put(plan, 'blossom_tree', { p: [gx, 0, front - 0.6], ry: rand() * 6.28, s: 0.82 });
+    }
+  });
+  // Stalls: a chōchin at each front corner, a plant between neighbours, ivy over the eaves.
+  stalls.forEach((s, i) => {
+    const front = s.z + s.d / 2;
+    for (const sx of [-1, 1]) put(plan, 'lantern_red', { p: [s.x + sx * (s.w / 2 - 0.15), 2.75, front + 0.15], ry: 0 });
+    if (i % 2 === 0) put(plan, 'ivy_drape', { p: [s.x, s.h - 0.02, front + 0.02], ry: 0, s: 0.85 });
+    const between = s.x + s.w / 2 + 0.3;
+    if (i < stalls.length - 1 && clear(keep, between, front + 0.1, 0.4)) put(plan, 'potted_plant', { p: [between, 0, front + 0.1], ry: rand() * 6.28, s: 0.8 });
+  });
+  if (stalls.length) {
+    const last = [...stalls].sort((a, b) => b.x - a.x)[0];
+    put(plan, 'blossom_tree', { p: [last.x + last.w / 2 + 1.6, 0, last.z + last.d / 2 + 0.2], ry: 1.3, s: 0.75 });
+  }
+  // The near side of the street: young cherries and pot clusters, a tree at each end.
+  const near = streetZ + 2.6;
+  let n = 0;
+  for (let x = x0 + 3; x < x1 - 2.5; x += 3.4, n++) {
+    if (!clear(keep, x, near, 0.9)) continue;
+    put(plan, n % 2 ? 'pot_cluster' : 'blossom_planter', { p: [x, 0, near], ry: Math.PI + (rand() - 0.5) * 0.5, s: n % 2 ? 1 : 0.85 });
+  }
+  for (const x of [x0 + 1.4, x1 - 1.4]) if (clear(keep, x, near + 0.6, 1.2)) put(plan, 'blossom_tree', { p: [x, 0, near + 0.6], ry: rand() * 6.28, s: 0.8 });
+  // Bulb festoons along the shopfronts (the existing lantern strings run over the street).
+  for (let x = x0 + 1; x < x1 - 1; x += 4.6) {
+    const z = streetZ - 2.3;
+    plan.bulbs.push({ a: [x, 5.1, z], b: [Math.min(x + 4.6, x1 - 1), 5.1, z], sag: 0.4 });
+  }
+  // Lantern strings crossing the street at both ends.
+  for (const x of [x0 + 3.2, x1 - 3.2]) plan.lanterns.push({ a: [x, 4.9, streetZ - 2.25], b: [x + 1.2, 4.9, streetZ + 2.25], sag: 0.45 });
+  return plan;
 }

@@ -20,10 +20,10 @@ STEPS = 16
 
 def build(k):
     rng = c.rng_for(k)
-    steel = c.cel(k, "steel", "#6fc8b8", shadow="#2f7a7a", ao=0.3, rough=0.45)
-    tread = c.cel(k, "tread", "#fff0dc", shadow="#b8a090", ao=0.3, rough=0.6)
-    soil = c.cel(k, "soil", "#4a2c38", rough=0.95)
-    terracotta = c.cel(k, "terracotta", "#e07a52", shadow="#9a3e34", ao=0.35)
+    steel = c.hard(k, "steel", "#6fc8b8", shadow="#2f7a7a", ao=0.3, rough=0.45)
+    tread = c.hard(k, "tread", "#fff0dc", shadow="#b8a090", ao=0.3, rough=0.6)
+    soil = c.cel(k, "soil", "#4a3428", rough=0.95)
+    terracotta = c.hard(k, "terracotta", "#e07a52", shadow="#9a3e34", ao=0.35)
     greens = c.Palette(k, "leaf", ["#4fa85a", "#3f8a4e", "#7cc46a"], shadow="#1a4a32", ao=0.4)
 
     y_in, y_out = -0.05, -0.05 - W

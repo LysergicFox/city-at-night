@@ -40,14 +40,14 @@ def shirt(k, name, mat, x, y, z, w=0.42, h=0.5):
 
 def build(k):
     rng = c.rng_for(k)
-    slab = c.cel(k, "slab", "#c8b8d8", shadow="#7a6a9a", ao=0.35, rough=0.85)
-    edge = c.cel(k, "edge", "#6fc8b8", shadow="#2f7a7a", ao=0.2, rough=0.5)
-    rail = c.cel(k, "rail", "#fff0dc", shadow="#b89a9a", ao=0.25, rough=0.45)
-    soil = c.cel(k, "soil", "#4a2c38", rough=0.95)
-    terracotta = c.cel(k, "terracotta", "#e07a52", shadow="#9a3e34", ao=0.35)
-    blue = c.cel(k, "blue", "#5a7fd6", shadow="#2e3f8a", ao=0.3, rough=0.3)
+    slab = c.hard(k, "slab", "#bcb6aa", shadow="#6a6660", ao=0.35, rough=0.85)
+    edge = c.hard(k, "edge", "#6fc8b8", shadow="#2f7a7a", ao=0.2, rough=0.5)
+    rail = c.hard(k, "rail", "#fff0dc", shadow="#a89a88", ao=0.25, rough=0.45)
+    soil = c.cel(k, "soil", "#4a3428", rough=0.95)
+    terracotta = c.hard(k, "terracotta", "#e07a52", shadow="#9a3e34", ao=0.35)
+    blue = c.hard(k, "blue", "#5a7fd6", shadow="#2e3f8a", ao=0.3, rough=0.3)
     bamboo = c.cel(k, "bamboo", "#e0b86a", shadow="#9a7040", ao=0.3)
-    wood = c.cel(k, "stool", "#b37a52", shadow="#6a3e30", ao=0.3)
+    wood = c.hard(k, "stool", "#b37a52", shadow="#6a3e30", ao=0.3)
     greens = c.Palette(k, "leaf", ["#4fa85a", "#3f8a4e", "#7cc46a", "#2f7a48"], shadow="#1a4a32", ao=0.4, dist=0.15)
 
     # Slab with a mint edge band.
@@ -69,7 +69,7 @@ def build(k):
     bars.done()
 
     # Flower box hooked over the rail (front, right half).
-    pink = c.cel(k, "box_paint", "#e86a7a", shadow="#9a3050", ao=0.3, rough=0.4)
+    pink = c.hard(k, "box_paint", "#e86a7a", shadow="#9a3050", ao=0.3, rough=0.4)
     k.box("fbox", (0.8, 0.16, 0.14), (0.5, -D - 0.06, 0.88), pink, bev=0.01)
     for i in range(10):
         greens.pick(rng).ico((0.14 + i * 0.08, -D - 0.06 + (rng.random() - 0.5) * 0.06, 0.98 + rng.random() * 0.03), 0.055, subdiv=1, scale=(1, 1, 0.7))
@@ -104,7 +104,7 @@ def build(k):
         for sy in (-1, 1):
             k.box(f"leg{sx}{sy}", (0.03, 0.03, 0.4), (0.2 + sx * 0.12, -0.35 + sy * 0.1, 0.2), wood, bev=0.004)
     k.box("seat", (0.32, 0.28, 0.03), (0.2, -0.35, 0.41), wood, bev=0.008)
-    can = c.cel(k, "can", "#ffb03a", shadow="#b8602a", ao=0.25, rough=0.35)
+    can = c.hard(k, "can", "#ffb03a", shadow="#b8602a", ao=0.25, rough=0.35)
     k.cyl("can", 0.06, 0.12, (0.2, -0.35, 0.49), can, verts=14, bev=0.006)
     k.poly_tube("spout", [(0.14, -0.35, 0.47), (0.06, -0.35, 0.57)], 0.01, can, bevel_res=1)
 

@@ -16,8 +16,8 @@ R = 0.15
 
 def build(k):
     z0 = -0.04 - 2 * R
-    paper = c.ribbed_paper(k, "paper", "#ffe6bc", "#a8704a", 6, z0, z0 + 2 * R, strength=0.75, width=0.08)
-    cap = c.cel(k, "cap", "#2a1a1e", rough=0.4)
+    paper = c.ribbed_paper(k, "paper", "#ffe6bc", c.INK, 6, z0, z0 + 2 * R, strength=0.75, width=0.1, wobble=0.35)
+    cap = c.hard(k, "cap", "#2a1a1e", rough=0.4)
     prof = [(0.045, z0)]
     steps = 10
     for i in range(1, steps):

@@ -40,7 +40,7 @@ def sign_image():
 
 
 def build(k):
-    steel = c.cel(k, "steel", "#4a4060", rough=0.5, metal=0.2)
+    steel = c.cel(k, "steel", "#3c4250", rough=0.5, metal=0.2)
     faces = k.screen_img("faces", sign_image(), strength=0.9)
     n = len(SIGNS)
     w, h, d = 0.86, 0.4, 0.14
@@ -53,7 +53,7 @@ def build(k):
             k.box(f"arm{x}{z:.2f}", (0.03, 0.12, 0.03), (x, -0.06, z), steel, bev=0.004, segs=1)
     for i, (_, face, _, box) in enumerate(SIGNS):
         z = top - 0.3 - i * gap
-        body = c.cel(k, f"box{i}", box, shadow="#2a1a3a", ao=0.25, rough=0.4)
+        body = c.hard(k, f"box{i}", box, shadow="#22242c", ao=0.25, rough=0.4)
         k.box(f"box{i}", (w, d, h), (0, -0.14 - d / 2, z), body, bev=0.02)
         v1 = 1 - i / n
         v0 = 1 - (i + 1) / n

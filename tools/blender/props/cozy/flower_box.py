@@ -17,10 +17,10 @@ TEX = 512
 
 def build(k):
     rng = c.rng_for(k)
-    paint = c.cel(k, "paint", "#e86a7a", shadow="#9a3050", ao=0.3, rough=0.4)
-    trim = c.cel(k, "trim", "#fff0dc", rough=0.4)
-    soil = c.cel(k, "soil", "#4a2c38", rough=0.95)
-    iron = c.cel(k, "bracket", "#3a2f4a", rough=0.5, metal=0.3)
+    paint = c.hard(k, "paint", "#e86a7a", shadow="#9a3050", ao=0.3, rough=0.4)
+    trim = c.hard(k, "trim", "#fff0dc", rough=0.4)
+    soil = c.cel(k, "soil", "#4a3428", rough=0.95)
+    iron = c.cel(k, "bracket", "#34363e", rough=0.5, metal=0.3)
 
     L, D, H = 1.0, 0.2, 0.17
     k.box("box", (L, D, H), (0, 0, H / 2), paint, bev=0.012)

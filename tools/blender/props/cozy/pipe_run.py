@@ -16,11 +16,11 @@ H = 3.2
 
 
 def build(k):
-    drain = c.cel(k, "drain", "#b8a8e0", shadow="#6a5a9a", ao=0.3, rough=0.45)
-    gas = c.cel(k, "gas", "#ffd08a", shadow="#b8804a", ao=0.3, rough=0.45)
-    conduit = c.cel(k, "conduit", "#f4ecdc", shadow="#a89aa8", ao=0.25, rough=0.5)
-    clip = c.cel(k, "clip", "#4a4060", rough=0.5, metal=0.2)
-    meter = c.cel(k, "meter", "#e8f0f4", shadow="#8a9aa8", ao=0.3, rough=0.4)
+    drain = c.hard(k, "drain", "#9ab8c8", shadow="#4a6a80", ao=0.3, rough=0.45)
+    gas = c.hard(k, "gas", "#ffd08a", shadow="#b8804a", ao=0.3, rough=0.45)
+    conduit = c.hard(k, "conduit", "#f4ecdc", shadow="#9a9488", ao=0.25, rough=0.5)
+    clip = c.cel(k, "clip", "#3c4250", rough=0.5, metal=0.2)
+    meter = c.hard(k, "meter", "#e8f0f4", shadow="#8a9aa8", ao=0.3, rough=0.4)
     valve = c.cel(k, "valve", "#ffcf30", rough=0.4)
     dial = c.glow(k, "dial", "#9af0ff", strength=1.5)
 

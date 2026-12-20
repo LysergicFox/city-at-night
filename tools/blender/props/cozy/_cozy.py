@@ -24,6 +24,15 @@ PINKS = ["#ffc2dc", "#ff9cc8", "#ffe0ec", "#f584b8", "#ffb0d2"]
 GREENS = ["#6cc860", "#4aa85a", "#8ad870", "#3a8a52", "#a0e080"]
 
 
+def hard(k, name, color, crease=0.04, hatch=1.0, freq=14.0, **kw):
+    """The cozy set's hybrid style for hard surfaces (pots, planters, rails,
+    decks, pipes, lantern caps): painted crease ink and sparse hatching on
+    fixed form shadows. No edge outlines: the render's screen-space ink
+    draws silhouettes, so baked ones would double up. Leaves and blossoms
+    stay plain cel()."""
+    return inked(k, name, color, edge=0, crease=crease, hatch=hatch, freq=freq, **kw)
+
+
 def paint(k, name, color, ink=None, **kw):
     """cel() or, with `ink` (a dict of inked() options), inked()."""
     if ink is None:
@@ -82,7 +91,7 @@ def ribbed_paper(k, name, color, rib, ribs, z0, z1, strength=1.0, width=0.1, wob
 # screen-space outlines and its own shadow hatching, so baked hatching stays
 # light. Technique only: bold flat colour, no borrowed assets or textures.
 
-INK = "#2a1626"
+INK = "#1e1418"  # near the render's own ink (#1a1016)
 KEY = (-0.35, -0.55, 0.75)  # key light: upper front left (front is -Y)
 
 

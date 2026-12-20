@@ -14,10 +14,10 @@ TEX = 512
 
 
 def build(k):
-    body = c.cel(k, "body", "#f4ecdc", shadow="#a89aa8", ao=0.35, rough=0.4)
-    grille = c.cel(k, "grille", "#4a4060", rough=0.6)
-    mint = c.cel(k, "mint", "#7fd6c0", shadow="#3a8a80", ao=0.3, rough=0.45)
-    steel = c.cel(k, "steel", "#5a4a6a", rough=0.5, metal=0.2)
+    body = c.hard(k, "body", "#f4ecdc", shadow="#9a9488", ao=0.35, rough=0.4)
+    grille = c.cel(k, "grille", "#3c4250", rough=0.6)
+    mint = c.hard(k, "mint", "#7fd6c0", shadow="#3a8a80", ao=0.3, rough=0.45)
+    steel = c.cel(k, "steel", "#4a5260", rough=0.5, metal=0.2)
 
     for name, z in (("low", 0.0), ("high", 0.66)):
         x = 0.0
@@ -40,8 +40,8 @@ def build(k):
     k.box("cover_cap", (0.14, 0.1, 0.06), (0.55, -0.05, 1.9), mint, bev=0.012)
 
     # A little cactus in a pot on top.
-    soil = c.cel(k, "soil", "#4a2c38", rough=0.95)
-    pot = c.cel(k, "pot", "#ff9a7a", shadow="#b04a50", ao=0.3)
+    soil = c.cel(k, "soil", "#4a3428", rough=0.95)
+    pot = c.hard(k, "pot", "#ff9a7a", shadow="#b04a50", ao=0.3)
     c.pot(k, "pot", pot, 0.06, 0.05, 0.09, location=(-0.2, -0.22, 0.93), soil=soil, verts=12)
     cactus = c.cel(k, "cactus", "#5ab87a", shadow="#2a6a4a", ao=0.3)
     k.cyl("cactus", 0.035, 0.12, (-0.2, -0.22, 1.08), cactus, verts=10, radius2=0.03, bev=0.012)

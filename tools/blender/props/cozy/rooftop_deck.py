@@ -18,15 +18,15 @@ W, D = 3.2, 2.6
 
 def build(k):
     rng = c.rng_for(k)
-    deck = c.cel(k, "deck", "#c98a5a", shadow="#7a4630", ao=0.35)
+    deck = c.hard(k, "deck", "#c98a5a", shadow="#7a4630", ao=0.35)
     joist = c.cel(k, "joist", "#8e5238", rough=0.6)
-    rail = c.cel(k, "rail", "#fff0dc", shadow="#b89a9a", ao=0.25, rough=0.45)
-    soil = c.cel(k, "soil", "#4a2c38", rough=0.95)
-    terracotta = c.cel(k, "terracotta", "#e07a52", shadow="#9a3e34", ao=0.35)
-    teal = c.cel(k, "teal", "#3fb6b0", shadow="#1d6e7a", ao=0.35, rough=0.3)
+    rail = c.hard(k, "rail", "#fff0dc", shadow="#a89a88", ao=0.25, rough=0.45)
+    soil = c.cel(k, "soil", "#4a3428", rough=0.95)
+    terracotta = c.hard(k, "terracotta", "#e07a52", shadow="#9a3e34", ao=0.35)
+    teal = c.hard(k, "teal", "#3fb6b0", shadow="#1d6e7a", ao=0.35, rough=0.3)
     cushion = c.cel(k, "cushion", "#ff8ab8", shadow="#b04a78", ao=0.3)
-    shed = c.cel(k, "shed", "#7fa8e0", shadow="#3a5a9a", ao=0.35)
-    roof = c.cel(k, "roof", "#e8505a", shadow="#9a2a3a", ao=0.3)
+    shed = c.hard(k, "shed", "#7fa8e0", shadow="#3a5a9a", ao=0.35)
+    roof = c.hard(k, "roof", "#e8505a", shadow="#9a2a3a", ao=0.3)
     greens = c.Palette(k, "leaf", ["#4fa85a", "#3f8a4e", "#7cc46a", "#2f7a48"], shadow="#1a4a32", ao=0.45, dist=0.15)
 
     # Deck boards over joists.

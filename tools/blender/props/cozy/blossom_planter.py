@@ -17,9 +17,9 @@ TEX = 512
 
 def build(k):
     rng = c.rng_for(k)
-    box = c.cel(k, "planter", "#c98a5a", shadow="#7a4630", ao=0.35)
+    box = c.hard(k, "planter", "#c98a5a", shadow="#7a4630", ao=0.35)
     trim = c.cel(k, "trim", "#8e5238", rough=0.6)
-    soil = c.cel(k, "soil", "#4a2c38", rough=0.95)
+    soil = c.cel(k, "soil", "#4a3428", rough=0.95)
 
     # Slatted planter box, 0.8 m square.
     W, H = 0.8, 0.46
