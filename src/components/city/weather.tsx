@@ -130,7 +130,8 @@ function additive(vertexShader: string, fragmentShader: string, uniforms: Record
 export function Rain({ target, inside, high }: { target: THREE.Vector3; inside: boolean; high: boolean }) {
   const { camera } = useThree();
   const group = useRef<THREE.Group>(null);
-  const drops = high ? 6000 : 2500;
+  // A light shower, not a storm: the cosy look (docs/DESIGN.md §12a).
+  const drops = high ? 3500 : 1600;
   const splashes = high ? 500 : 200;
 
   const { rainGeo, splashGeo, rainMat, splashMat } = useMemo(() => {
@@ -163,13 +164,13 @@ export function Rain({ target, inside, high }: { target: THREE.Vector3; inside: 
       uWind: { value: new THREE.Vector2(0.12, 0.05) },
       uLen: { value: 0.55 },
       uWidth: { value: 0.0065 },
-      uColor: { value: new THREE.Color('#aebbe6') },
+      uColor: { value: new THREE.Color('#e2c6ff') },
       uOpacity: { value: 0 },
     });
     const splashMat = additive(splashVertex, splashFragment, {
       uTime: { value: 0 },
       uBox: { value: box },
-      uColor: { value: new THREE.Color('#b9c6ff') },
+      uColor: { value: new THREE.Color('#f0c8ff') },
       uOpacity: { value: 0 },
     });
     return { rainGeo, splashGeo, rainMat, splashMat };
@@ -192,7 +193,7 @@ export function Rain({ target, inside, high }: { target: THREE.Vector3; inside: 
     // Indoors (camera close to an interior target), the rain fades away.
     const goal = inside && dist < 8 ? 0 : 1;
     const k = 1 - Math.exp(-dt * 3);
-    const o = THREE.MathUtils.lerp(rainMat.uniforms.uOpacity.value, goal * 0.3, k);
+    const o = THREE.MathUtils.lerp(rainMat.uniforms.uOpacity.value, goal * 0.22, k);
     rainMat.uniforms.uOpacity.value = o;
     splashMat.uniforms.uOpacity.value = o * 2.2;
     g.visible = o > 0.01;

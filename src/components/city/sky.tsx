@@ -1,21 +1,24 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { thunder } from './SoundScape';
 import * as THREE from 'three';
 
 /**
- * The night sky for the cinematic pass: a dome that follows the camera with
- * a zenith-to-horizon gradient, the city's light glowing up from the
- * horizon, a rain-heavy cloud layer lit from below, a few stars in the gaps,
- * a moon diffused through the clouds and, rarely, distant lightning.
+ * The night sky for the cinematic pass, painted like an anime background
+ * (docs/DESIGN.md §12a, style A; from the look samples' LookSky): a dome that
+ * follows the camera, banded from a pink horizon through violet to deep
+ * indigo overhead, hard-edged cel clouds with lit rims and darker bellies,
+ * stars in the gaps, and a big warm moon with two flat rings of halo.
  *
  * `time.night` (0 = dusk, 1 = late night) is driven by the camera rig; it's
- * what scrolling main street changes.
+ * what scrolling main street changes: the sky deepens and the clouds dim.
  */
 
 export interface SkyTime {
   night: number;
 }
+
+/** Where the moon is: a little above the rooftops, just right of straight down main street (that camera looks along +x), so the walk ends under it. */
+export const MOON_DIR = new THREE.Vector3(1, 0.42, 0.07).normalize();
 
 const vertex = /* glsl */ `
 varying vec3 vDir;
@@ -30,12 +33,7 @@ void main() {
 const fragment = /* glsl */ `
 uniform float uTime;
 uniform float uNight;
-uniform float uFlash;
 uniform vec3 uHorizon;     // matches the fog, so distant towers melt into it
-uniform vec3 uZenithDusk;
-uniform vec3 uZenithNight;
-uniform vec3 uGlowDusk;
-uniform vec3 uGlowNight;
 uniform vec3 uMoonDir;
 varying vec3 vDir;
 
@@ -54,43 +52,55 @@ float fbm(vec2 p) {
 
 void main() {
   vec3 d = normalize(vDir);
-  float h = d.y;
-  float up = clamp(h, 0.0, 1.0);
+  float up = clamp(d.y, 0.0, 1.0);
 
-  // Gradient: fog-coloured horizon up to a deep zenith.
-  vec3 zenith = mix(uZenithDusk, uZenithNight, uNight);
-  vec3 col = mix(uHorizon, zenith, smoothstep(0.0, 0.55, up));
+  // Pink horizon, violet middle, deep indigo overhead, in painted bands.
+  // Late night is a little deeper and less pink than dusk.
+  vec3 horizon = mix(vec3(1.0, 0.5, 0.6), vec3(0.86, 0.36, 0.6), uNight);
+  vec3 midSky = mix(vec3(0.48, 0.2, 0.66), vec3(0.36, 0.14, 0.58), uNight);
+  vec3 zenith = mix(vec3(0.12, 0.07, 0.3), vec3(0.06, 0.035, 0.19), uNight);
+  float b = floor(smoothstep(0.0, 0.7, up) * 6.0) / 6.0;
+  vec3 col = mix(mix(horizon, midSky, smoothstep(0.0, 0.35, b)), zenith, smoothstep(0.3, 1.0, b));
 
-  // Light pollution: the city glowing up into the haze at the horizon.
-  vec3 glow = mix(uGlowDusk, uGlowNight, uNight);
-  col += glow * exp(-up * 9.0) * mix(0.55, 0.38, uNight);
+  // Moon: big (about 4.5 degrees across) and a little warm.
+  vec3 md = normalize(uMoonDir);
+  float m = dot(d, md);
+  vec3 moonCol = vec3(1.0, 0.95, 0.86);
 
-  // Clouds: a flat layer overhead, projected onto the view direction.
-  vec2 cuv = d.xz / (up + 0.12) * 1.3 + vec2(uTime * 0.012, uTime * 0.004);
+  // Cel clouds: a layer projected onto the view direction, drifting slowly;
+  // a hard edge, a lit rim on top, a darker belly.
+  vec2 cuv = d.xz / (up + 0.1) * 0.9 + vec2(uTime * 0.008, 0.0);
   float n = fbm(cuv);
-  float cloud = smoothstep(0.42, 0.78, n) * smoothstep(0.02, 0.2, up);
-  // Lit from below by the city: brightest low in the sky, dark overhead.
-  vec3 under = glow * (0.32 * exp(-up * 3.0) + 0.04) + zenith * 0.6;
-  under += vec3(0.75, 0.8, 1.0) * uFlash * (0.4 + 0.6 * n);
-  col = mix(col, under, cloud * 0.85);
+  float cloud = step(0.56, n) * smoothstep(0.02, 0.06, up);
+  float rim = step(0.56, fbm(cuv + vec2(0.0, -0.05)));
+  vec3 lit = mix(vec3(1.0, 0.62, 0.82), vec3(0.86, 0.48, 0.74), uNight);
+  vec3 dark = mix(vec3(0.34, 0.16, 0.48), vec3(0.24, 0.11, 0.38), uNight);
+  vec3 cloudCol = mix(lit, dark, step(0.66, n));
+  cloudCol = mix(vec3(1.0, 0.86, 0.94), cloudCol, rim);
+  // Clouds near the moon catch its light.
+  cloudCol += moonCol * pow(max(m, 0.0), 40.0) * 0.6;
+  col = mix(col, cloudCol, cloud * 0.92);
 
-  // Stars: only in the gaps, only higher up, fewer as dusk lingers.
-  vec3 sp = d * 260.0;
-  vec3 cell = floor(sp);
-  float s = hash3(cell);
-  if (s > 0.9965) {
+  // Stars in the gaps, higher up, more of them late at night.
+  vec3 sp = d * 220.0;
+  float s = hash3(floor(sp));
+  if (s > 0.996) {
     float dist = length(fract(sp) - 0.5);
-    float twinkle = 0.6 + 0.4 * sin(uTime * (1.5 + s * 40.0) + s * 100.0);
-    float star = smoothstep(0.28, 0.0, dist) * twinkle;
-    col += vec3(0.85, 0.88, 1.0) * star * (1.0 - cloud) * smoothstep(0.12, 0.45, up) * mix(0.25, 1.0, uNight) * 1.4;
+    float tw = 0.6 + 0.4 * sin(uTime * (1.5 + s * 30.0) + s * 90.0);
+    col += vec3(1.0, 0.92, 1.0) * smoothstep(0.3, 0.0, dist) * tw * (1.0 - cloud) * smoothstep(0.2, 0.5, up) * mix(0.8, 1.6, uNight);
   }
 
-  // Moon: a soft disc whose glow spreads wider behind cloud.
-  float m = dot(d, normalize(uMoonDir));
-  float cloudAtMoon = smoothstep(0.42, 0.78, n);
-  float disc = smoothstep(0.99955, 0.9997, m) * (1.0 - cloudAtMoon * 0.75);
-  float halo = pow(max(m, 0.0), 300.0) * 0.22 + pow(max(m, 0.0), 30.0) * 0.08 * (0.5 + cloudAtMoon);
-  col += vec3(0.9, 0.92, 1.0) * (disc * 1.25 + halo);
+  // Moon disc and halo rings, drawn over the clouds (it's in front in the painting).
+  float disc = step(0.9969, m);
+  vec2 mp = (d - md * m).xy * 40.0;
+  float maria = smoothstep(0.55, 0.75, fbm(mp * 1.3 + 3.0));
+  vec3 face = moonCol * (1.0 - maria * 0.14) * 1.5;
+  float halo = step(0.9955, m) * 0.22 + step(0.9935, m) * 0.12;
+  col += vec3(1.0, 0.8, 0.9) * halo;
+  col = mix(col, face, disc);
+
+  // At and below the horizon, the haze: distant towers melt into it.
+  col = mix(uHorizon, col, smoothstep(-0.02, 0.05, d.y));
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -107,14 +117,8 @@ export function Sky({ time }: { time: SkyTime }) {
         uniforms: {
           uTime: { value: 0 },
           uNight: { value: 0.75 },
-          uFlash: { value: 0 },
-          uHorizon: { value: new THREE.Color('#1c1030') },
-          uZenithDusk: { value: new THREE.Color('#2b1a5c') },
-          uZenithNight: { value: new THREE.Color('#04030c') },
-          uGlowDusk: { value: new THREE.Color('#ff7a59') },
-          uGlowNight: { value: new THREE.Color('#a02f70') },
-          // Ahead and to the left on the main-street walk (that camera looks along +x).
-          uMoonDir: { value: new THREE.Vector3(1, 0.42, -0.42).normalize() },
+          uHorizon: { value: new THREE.Color('#4a2a6a') },
+          uMoonDir: { value: MOON_DIR.clone() },
         },
         side: THREE.BackSide,
         depthWrite: false,
@@ -124,28 +128,14 @@ export function Sky({ time }: { time: SkyTime }) {
     [],
   );
 
-  // Lightning: a rare double flicker somewhere in the clouds.
-  const flash = useRef({ next: 18 + Math.random() * 20, t: -1 });
-
   useFrame(({ clock }) => {
     const m = mesh.current;
     if (!m) return;
     m.position.copy(camera.position);
-    const t = clock.elapsedTime;
     const u = material.uniforms;
-    u.uTime.value = t;
+    u.uTime.value = clock.elapsedTime;
     u.uNight.value = time.night;
     if (scene.fog) u.uHorizon.value.copy(scene.fog.color);
-
-    const f = flash.current;
-    if (t > f.next) {
-      f.t = t;
-      thunder();
-      f.next = t + 25 + Math.random() * 35;
-    }
-    const since = t - f.t;
-    u.uFlash.value =
-      since >= 0 && since < 0.6 ? Math.max(0, Math.exp(-since * 14) * 0.9, since > 0.18 ? Math.exp(-(since - 0.18) * 10) * 0.6 : 0) : 0;
   });
 
   return (

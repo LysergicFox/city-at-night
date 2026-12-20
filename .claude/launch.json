@@ -18,6 +18,12 @@
       "runtimeExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
       "runtimeArgs": ["run", "dev", "--", "--port", "4341"],
       "port": 4341
+    },
+    {
+      "name": "anime-render",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+      "runtimeArgs": ["run", "dev", "--", "--port", "4361"],
+      "port": 4361
     }
   ]
 }
