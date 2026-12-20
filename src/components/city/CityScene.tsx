@@ -68,8 +68,8 @@ interface Props {
 
 const DUSK = new THREE.Color('#3a1f4d');
 const NIGHT = new THREE.Color('#05040b');
-/** With fx, the haze is a lifted violet (the anime sky's horizon), so neon glows through it and towers melt into the sky. */
-const HAZE = new THREE.Color('#2e1a4a');
+/** With fx, the haze is a lifted dusky grey (a touch of the sky's violet), so neon glows through it and towers melt into the sky without tinting every wall purple. */
+const HAZE = new THREE.Color('#272128');
 const OVERVIEW_OFFSET = new THREE.Vector3(70, 70, 70);
 /**
  * Where the moonlight comes from. Not the painted moon's direction (that sits
@@ -170,17 +170,19 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
         )}
         <LightBudget count={q.lights}>
         {fx ? (
-          // Style A (docs/DESIGN.md §12a): a lilac sky fill and a soft moon
-          // for the cel bands to fall off from. The moon casts no shadow (that
+          // Style A (docs/DESIGN.md §12a): a warm cream fill, a slate sky fill over
+          // a warm ground bounce, and a soft moon for the cel bands to fall off
+          // from. Amber comes from the lamps and windows; violet from the sky
+          // and the neon. The moon casts no shadow (that
           // pass was ~400 draw calls in the samples). No environment map: the
           // toon shading doesn't reflect it.
           <>
-            <ambientLight intensity={0.3} color="#ffd6f0" />
-            <hemisphereLight args={['#c08cff', '#3a1a40', 1.1]} />
+            <ambientLight intensity={0.45} color="#f0dcc8" />
+            <hemisphereLight args={['#8e94bc', '#3a2e2c', 1.15]} />
             <directionalLight
               position={MOONLIGHT.toArray()}
-              intensity={1.3}
-              color="#c9b8ff"
+              intensity={1.2}
+              color="#c8ccf0"
               ref={(l) => l?.layers.enable(REFLECT_LAYER)}
             />
           </>
@@ -246,7 +248,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
               keeps its width on high-DPI screens; every rung keeps all of it. */}
           {fx ? <Ink thickness={Math.min(3, 1.5 * dpr)} strength={0.9} fade={overview ? [90, 220] : [16, 50]} /> : <></>}
           <Bloom mipmapBlur intensity={fx ? 1.25 : 1.3} luminanceThreshold={fx ? 0.72 : 0.55} radius={fx ? 0.75 : 0.85} />
-          {fx ? <AnimeGrade exposure={1.3} saturation={1.4} /> : <></>}
+          {fx ? <AnimeGrade exposure={1.3} saturation={1.2} /> : <></>}
           {fx ? <ToneMapping mode={ToneMappingMode.NEUTRAL} /> : <></>}
           {fx ? <Vignette offset={0.4} darkness={0.35} /> : <></>}
           {fx ? <Noise blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.22} /> : <></>}
@@ -577,9 +579,9 @@ function CameraRig({
     sky.copy(DUSK).lerp(NIGHT, night);
     if (scene.background instanceof THREE.Color) scene.background.lerp(sky, k);
     if (scene.fog) {
-      // With fx the haze stays a lifted violet, so the sky glows through it.
+      // With fx the haze stays a lifted dusky grey, so the sky glows through it.
       haze.copy(sky);
-      if (fx) haze.lerp(HAZE, 0.75);
+      if (fx) haze.lerp(HAZE, 0.85);
       scene.fog.color.lerp(haze, k);
     }
   });
@@ -661,7 +663,7 @@ function Ground({
               depthScale={1}
               minDepthThreshold={0.4}
               maxDepthThreshold={1.4}
-              color={wet ? '#17132a' : '#0b0914'}
+              color={wet ? '#18151f' : '#0b0914'}
               metalness={0.6}
               map={puddles?.color}
               roughnessMap={puddles?.roughness}
@@ -669,7 +671,7 @@ function Ground({
           ) : (
             <meshStandardMaterial
               key={wet ? 'wet' : 'dry'}
-              color={wet ? '#17132a' : '#0b0914'}
+              color={wet ? '#18151f' : '#0b0914'}
               roughness={wet ? 0.9 : 0.6}
               metalness={0.4}
               map={puddles?.color}
@@ -681,9 +683,9 @@ function Ground({
         <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, 0, 0]}>
           <planeGeometry args={[x1 - x0, 3.2]} />
           {wet ? (
-            <meshStandardMaterial color="#141024" roughness={0.35} transparent opacity={0.5} depthWrite={false} />
+            <meshStandardMaterial color="#17151c" roughness={0.35} transparent opacity={0.5} depthWrite={false} />
           ) : (
-            <meshStandardMaterial color="#141024" roughness={0.5} />
+            <meshStandardMaterial color="#17151c" roughness={0.5} />
           )}
         </mesh>
         {dashes.map((x) => (
@@ -736,7 +738,7 @@ function HeroBlock({ block: b, showLabel, labelLayer }: HeroProps) {
           <meshStandardMaterial
             onBeforeCompile={grimeShader}
             customProgramCacheKey={grimeKey}
-            color="#16121f"
+            color="#19171d"
             emissive={lit ? '#ffffff' : '#000000'}
             emissiveMap={windows}
             emissiveIntensity={lit ? 1.2 : 0}
