@@ -16,6 +16,10 @@ import * as THREE from 'three';
  *    colour: with no environment map, metal would otherwise go black.
  *  - Near-black albedos are lifted to a deep violet (lit materials only;
  *    neon, signs and the sky are unlit and untouched).
+ *  - Comic hatching (the Borderlands note, technique only): fine diagonal
+ *    strokes over surfaces in dim light, cross-hatched in the dimmest, faded
+ *    out near lamps and with distance. Driven by the light each pixel gets,
+ *    so it complements the static strokes baked into the props' textures.
  *  - `material.defines.NO_TOON = ''` opts a material out.
  *
  * Patches shared shader chunks, so it must run before any material compiles
@@ -40,9 +44,17 @@ const BAND = /* glsl */ `
   // No black surfaces in a painted background: the darkest albedo is a deep
   // violet (linear; about sRGB #2c2242), so shadowed walls still read.
   #define TOON_FLOOR vec3( 0.025, 0.016, 0.055 )
+  // Comic hatching: stroke spacing in buffer pixels (so finer on high-DPI
+  // screens), the irradiance below which strokes start, how dark a stroke is,
+  // and the distance range over which hatching fades out.
+  #define TOON_HATCH_SPACING 7.0
+  #define TOON_HATCH_LIGHT 2.2
+  #define TOON_HATCH_STRENGTH 0.3
+  #define TOON_HATCH_FADE vec2( 22.0, 60.0 )
+  // Hard comic-book band edges (a hair of softening against aliasing).
   float toonBand( const in float d ) {
-    float mid = smoothstep( -0.36, -0.3, d );
-    float lit = smoothstep( 0.3, 0.36, d );
+    float mid = smoothstep( -0.345, -0.32, d );
+    float lit = smoothstep( 0.32, 0.345, d );
     return mix( mix( 0.32, 0.62, mid ), 1.0, lit ) * TOON_ENERGY;
   }
 #endif
@@ -101,6 +113,37 @@ export function patchToon() {
 `;
   C.lights_physical_fragment = FLOOR + C.lights_physical_fragment;
   C.lights_lambert_fragment = FLOOR + C.lights_lambert_fragment;
+
+  // Hatching, after all the light is in (aomap_fragment runs right after
+  // lights_fragment_end in the standard and Lambert shaders; TOON_BAND is only
+  // defined in those, so unlit materials skip it).
+  C.aomap_fragment += /* glsl */ `
+#if defined( TOON_BAND ) && ! defined( NO_TOON )
+{
+  const vec3 toonLuma = vec3( 0.2126, 0.7152, 0.0722 );
+  // Roughly the irradiance reaching this pixel: lit colour over albedo.
+  vec3 toonLit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+  float toonE = dot( toonLit, toonLuma ) * PI / max( dot( diffuseColor.rgb, toonLuma ), 0.02 );
+  float toonS = TOON_HATCH_SPACING;
+  vec2 toonP = gl_FragCoord.xy;
+  // Distance (px) to the nearest stroke, one set leaning each way.
+  float toonD1 = abs( fract( ( toonP.x + toonP.y ) / toonS ) - 0.5 ) * toonS * 0.7071;
+  float toonD2 = abs( fract( ( toonP.x - toonP.y ) / toonS ) - 0.5 ) * toonS * 0.7071;
+  // Broken here and there, like strokes drawn by hand.
+  vec2 toonCell = floor( toonP / ( toonS * 1.6 ) );
+  float toonB1 = step( 0.28, fract( sin( dot( toonCell, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) );
+  float toonB2 = step( 0.28, fract( sin( dot( toonCell, vec2( 39.3468, 11.135 ) ) ) * 43758.5453 ) );
+  float toonL1 = ( 1.0 - smoothstep( 0.35, 1.0, toonD1 ) ) * toonB1;
+  float toonL2 = ( 1.0 - smoothstep( 0.35, 1.0, toonD2 ) ) * toonB2;
+  float toonShade1 = 1.0 - smoothstep( TOON_HATCH_LIGHT * 0.75, TOON_HATCH_LIGHT, toonE );
+  float toonShade2 = 1.0 - smoothstep( TOON_HATCH_LIGHT * 0.4, TOON_HATCH_LIGHT * 0.55, toonE );
+  float toonNear = 1.0 - smoothstep( TOON_HATCH_FADE.x, TOON_HATCH_FADE.y, length( vViewPosition ) );
+  float toonHatch = max( toonL1 * toonShade1, toonL2 * toonShade2 ) * toonNear * TOON_HATCH_STRENGTH;
+  reflectedLight.directDiffuse *= 1.0 - toonHatch;
+  reflectedLight.indirectDiffuse *= 1.0 - toonHatch;
+}
+#endif
+`;
 
   // Metals read as their colour (painted, not chrome).
   C.metalnessmap_fragment += /* glsl */ `

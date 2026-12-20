@@ -142,28 +142,49 @@ float dist(vec2 uv) {
   return max(-getViewZ(readDepth(uv)), 1e-3);
 }
 
+float inkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float inkNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(inkHash(i), inkHash(i + vec2(1, 0)), u.x), mix(inkHash(i + vec2(0, 1)), inkHash(i + vec2(1, 1)), u.x), u.y);
+}
+
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
-  vec2 o = texelSize * thickness;
   float c = dist(uv);
-  // Eight neighbours: thicker, steadier lines than four.
-  float n[8];
-  n[0] = dist(uv + vec2(-o.x, 0.0)); n[1] = dist(uv + vec2(o.x, 0.0));
-  n[2] = dist(uv + vec2(0.0, -o.y)); n[3] = dist(uv + vec2(0.0, o.y));
-  n[4] = dist(uv + vec2(-o.x, -o.y)); n[5] = dist(uv + vec2(o.x, o.y));
-  n[6] = dist(uv + vec2(-o.x, o.y)); n[7] = dist(uv + vec2(o.x, -o.y));
-  float near = c;
-  float jump = 0.0;
-  for (int i = 0; i < 8; i++) { near = min(near, n[i]); }
-  for (int i = 0; i < 8; i++) { jump = max(jump, abs(n[i] - c)); }
-  // Silhouettes: a jump in distance, relative to how far away it is.
-  jump /= near;
-  // Creases: 1/distance is linear across a flat face on screen, so its
-  // second derivative is zero there and spikes where two faces meet.
+
+  // Creases (thin, lighter): where the surface's plane changes. 1/distance is
+  // linear across a flat face on screen, so its second derivative is zero
+  // there and spikes where two faces meet: a normal edge, found from depth
+  // alone (no extra normal pass and its draw calls).
+  vec2 o = texelSize * thickness * 0.75;
   float w = 1.0 / c;
   float bend = 0.0;
-  for (int i = 0; i < 8; i += 2) { bend = max(bend, abs(1.0 / n[i] + 1.0 / n[i + 1] - 2.0 * w)); }
+  float a, b;
+  a = dist(uv + vec2(-o.x, 0.0)); b = dist(uv + vec2(o.x, 0.0)); bend = max(bend, abs(1.0 / a + 1.0 / b - 2.0 * w));
+  a = dist(uv + vec2(0.0, -o.y)); b = dist(uv + vec2(0.0, o.y)); bend = max(bend, abs(1.0 / a + 1.0 / b - 2.0 * w));
+  a = dist(uv + vec2(-o.x, -o.y)); b = dist(uv + vec2(o.x, o.y)); bend = max(bend, abs(1.0 / a + 1.0 / b - 2.0 * w));
+  a = dist(uv + vec2(-o.x, o.y)); b = dist(uv + vec2(o.x, -o.y)); bend = max(bend, abs(1.0 / a + 1.0 / b - 2.0 * w));
   bend /= w;
-  float edge = max(smoothstep(0.02, 0.05, jump), smoothstep(0.006, 0.016, bend));
+  float crease = smoothstep(0.006, 0.016, bend);
+
+  // Silhouettes (heavy): a jump in distance, relative to how far away it is,
+  // looked for further out so the line comes out thick. The reach wobbles
+  // along the stroke like a brush pen and grows for things close by.
+  vec2 px = uv * resolution;
+  float wobble = 0.7 + 0.6 * inkNoise(px / 23.0);
+  float near = c;
+  float jump = 0.0;
+  for (int i = 0; i < 8; i++) {
+    float ang = float(i) * 0.7853982;
+    vec2 dir = vec2(cos(ang), sin(ang));
+    float n = dist(uv + dir * texelSize * thickness * 1.7 * wobble * mix(1.35, 0.8, smoothstep(4.0, 30.0, c)));
+    near = min(near, n);
+    jump = max(jump, abs(n - c));
+  }
+  jump /= near;
+  float outline = smoothstep(0.02, 0.05, jump);
+
+  float edge = max(outline, crease * 0.6);
   // Lighter far lines, like an artist would draw them (and less scribble on
   // distant rails and cables).
   edge *= mix(1.0, 0.4, smoothstep(fade.x, fade.y, near));
@@ -175,7 +196,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 `;
 
 class InkEffect extends Effect {
-  constructor({ ink = '#1d1030', thickness = 1.5, strength = 0.9, fade = [16, 50] as [number, number] } = {}) {
+  constructor({ ink = '#140a22', thickness = 1.5, strength = 0.95, fade = [16, 50] as [number, number] } = {}) {
     super('InkEffect', inkFragment, {
       attributes: EffectAttribute.DEPTH,
       uniforms: new Map<string, THREE.Uniform>([
@@ -189,10 +210,12 @@ class InkEffect extends Effect {
 }
 
 /**
- * Ink lines found from the depth buffer: silhouettes and creases in one
- * full-screen pass, no extra draw calls. `thickness` is in buffer pixels
- * (scale it with the pixel ratio); lines lighten to 40 % over the distance
- * range `fade`.
+ * Hand-inked outlines from the depth buffer, in one full-screen pass with no
+ * extra draw calls (style A plus the Borderlands note: heavy, varying weight).
+ * Silhouettes are thick and wobble in width like a brush pen, thicker close
+ * up; creases (where faces meet) are thin and lighter. `thickness` is in
+ * buffer pixels (scale it with the pixel ratio); lines lighten to 40 % over
+ * the distance range `fade`. 17 depth reads a pixel.
  */
 export const Ink = wrapEffect(InkEffect);
 

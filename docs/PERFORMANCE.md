@@ -131,7 +131,11 @@ indoors. Only `ultra` reflects the whole city.
 
 **Shading.** Cel shading is a patch to three's shared lighting shader chunks
 (`src/components/city/toon.ts`), so every standard and Lambert material gets
-it with no material swaps, no extra shaders and no extra draw calls. There
+it with no material swaps, no extra shaders and no extra draw calls. The
+comic hatching in dim light lives in the same patch (a few instructions a
+pixel, fading out by ~60 units, so the overview has none). The ink pass reads
+the depth buffer 17 times a pixel: heavy silhouettes whose width wobbles like
+a brush pen, plus thin crease lines where faces meet. There
 are **no shadow maps**: in the look samples the moon's shadow pass was ~400
 draw calls. The moonlight is a plain directional light; don't turn on
 `castShadow`.

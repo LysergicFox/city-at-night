@@ -246,7 +246,7 @@ export default function CityScene({ layout, japanese, mushrooms, route, quality,
               keeps its width on high-DPI screens; every rung keeps all of it. */}
           {fx ? <Ink thickness={Math.min(3, 1.5 * dpr)} strength={0.9} fade={overview ? [90, 220] : [16, 50]} /> : <></>}
           <Bloom mipmapBlur intensity={fx ? 1.25 : 1.3} luminanceThreshold={fx ? 0.72 : 0.55} radius={fx ? 0.75 : 0.85} />
-          {fx ? <AnimeGrade exposure={1.3} /> : <></>}
+          {fx ? <AnimeGrade exposure={1.3} saturation={1.4} /> : <></>}
           {fx ? <ToneMapping mode={ToneMappingMode.NEUTRAL} /> : <></>}
           {fx ? <Vignette offset={0.4} darkness={0.35} /> : <></>}
           {fx ? <Noise blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.22} /> : <></>}
