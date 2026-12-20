@@ -1,10 +1,13 @@
 """
 Build props: run each prop script, join, unwrap, bake, export .glb.
 
-    blender -b --factory-startup --python tools/blender/build.py -- <set> [name ...] [--preview DIR]
+    blender -b --factory-startup --python tools/blender/build.py -- <set> [name ...] [--preview DIR] [--toon] [--out DIR]
 
 Usually run through `npm run models -- <set> [name ...]` (tools/blender/run.mjs).
 Output: public/models/<set>/<name>.glb, one material and one draw call each.
+--preview DIR renders a check image per prop; with --toon it approximates the
+site's anime look (cel-shaded albedo, flat glow, ink outline). --out DIR exports
+somewhere other than public/models/<set>, for before/after comparisons.
 """
 
 from __future__ import annotations
@@ -310,6 +313,106 @@ def preview(obj, path):
     bpy.ops.render.render(write_still=True)
 
 
+def toon_preview(obj, path):
+    """Like preview(), but approximating the site's anime look: albedo on a
+    two-step cel ramp, glow added flat, and an inverted-hull ink outline."""
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = scene.render.resolution_y = 640
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "Standard"
+    w = scene.world or bpy.data.worlds.new("w")
+    scene.world = w
+    w.use_nodes = True
+    w.node_tree.nodes["Background"].inputs[0].default_value = (*kit.hex_to_lin("#3a2452"), 1)
+    w.node_tree.nodes["Background"].inputs[1].default_value = 0.0
+
+    def rgba(node, out=False):
+        return [s for s in (node.outputs if out else node.inputs) if s.type == "RGBA"]
+
+    def toonify(m):
+        nt = m.node_tree
+        n = nt.nodes
+        bsdf = n["Principled BSDF"]
+        base, emi = bsdf.inputs["Base Color"], bsdf.inputs["Emission Color"]
+        strength = bsdf.inputs["Emission Strength"].default_value
+        s2r = n.new("ShaderNodeShaderToRGB")
+        nt.links.new(n.new("ShaderNodeBsdfDiffuse").outputs[0], s2r.inputs[0])
+        ramp = n.new("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = "CONSTANT"
+        e = ramp.color_ramp.elements
+        e[0].position, e[0].color = 0.0, (0.45, 0.38, 0.6, 1)
+        e[1].position, e[1].color = 0.3, (1, 1, 1, 1)
+        nt.links.new(s2r.outputs["Color"], ramp.inputs[0])
+        mul = n.new("ShaderNodeMix")
+        mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+        mul.inputs[0].default_value = 1.0
+        nt.links.new(ramp.outputs["Color"], rgba(mul)[0])
+        if base.links:
+            nt.links.new(base.links[0].from_socket, rgba(mul)[1])
+        else:
+            rgba(mul)[1].default_value = base.default_value
+        lit = rgba(mul, True)[0]
+        if emi.links and strength > 0:
+            k = min(strength, 2.5)
+            g = n.new("ShaderNodeMix")
+            g.data_type, g.blend_type = "RGBA", "MULTIPLY"
+            g.inputs[0].default_value = 1.0
+            nt.links.new(emi.links[0].from_socket, rgba(g)[0])
+            rgba(g)[1].default_value = (k, k, k, 1)
+            add = n.new("ShaderNodeMix")
+            add.data_type, add.blend_type = "RGBA", "ADD"
+            add.inputs[0].default_value = 1.0
+            nt.links.new(lit, rgba(add)[0])
+            nt.links.new(rgba(g, True)[0], rgba(add)[1])
+            lit = rgba(add, True)[0]
+        em = n.new("ShaderNodeEmission")
+        nt.links.new(lit, em.inputs["Color"])
+        nt.links.new(em.outputs[0], n["Material Output"].inputs["Surface"])
+
+    for slot in obj.material_slots:
+        if slot.material:
+            toonify(slot.material)
+
+    ink = bpy.data.materials.new("ink")
+    ink.use_nodes = True
+    ink.use_backface_culling = True
+    nt = ink.node_tree
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*kit.hex_to_lin("#1a0f24"), 1)
+    nt.links.new(em.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
+
+    lo = Vector(obj.bound_box[0])
+    hi = Vector(obj.bound_box[6])
+    c = (lo + hi) / 2
+    r = (hi - lo).length / 2
+    hull = obj.copy()
+    hull.data = obj.data.copy()
+    hull.data.materials.clear()
+    hull.data.materials.append(ink)
+    scene.collection.objects.link(hull)
+    sol = hull.modifiers.new("ink", "SOLIDIFY")
+    sol.thickness = r * 0.01
+    sol.offset = 1.0
+    sol.use_flip_normals = True
+    sol.use_rim = False
+    sol.material_offset = 0
+
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    scene.collection.objects.link(cam)
+    cam.data.lens = 50
+    d = Vector((0.75, -1.4, 0.65)).normalized() * r * 3.6
+    cam.location = c + d
+    cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = cam
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 3.0
+    sun.rotation_euler = Vector((0.5, 0.9, -0.8)).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(sun)
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
 # ------------------------------------------------------------------ main
 
 
@@ -323,16 +426,23 @@ def load_prop(set_name, prop):
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    prev_dir = None
-    if "--preview" in argv:
-        i = argv.index("--preview")
-        prev_dir = argv[i + 1]
-        del argv[i : i + 2]
+    prev_dir = out_dir = None
+    toon = "--toon" in argv
+    if toon:
+        argv.remove("--toon")
+    for flag in ("--preview", "--out"):
+        if flag in argv:
+            i = argv.index(flag)
+            if flag == "--preview":
+                prev_dir = argv[i + 1]
+            else:
+                out_dir = argv[i + 1]
+            del argv[i : i + 2]
     set_name, names = argv[0], argv[1:]
     src_dir = os.path.join(HERE, "props", set_name)
     if not names:
         names = sorted(f[:-3] for f in os.listdir(src_dir) if f.endswith(".py") and not f.startswith("_"))
-    out_dir = os.path.join(ROOT, "public", "models", set_name)
+    out_dir = out_dir or os.path.join(ROOT, "public", "models", set_name)
     os.makedirs(out_dir, exist_ok=True)
 
     report = {}
@@ -340,6 +450,7 @@ def main():
         t0 = time.time()
         kit.reset()
         kit.seed(zlib.crc32(prop.encode()))
+        kit.INK_SCALE = {"street": 1.5, "kit": 2.2}.get(set_name, 1.0)
         mod = load_prop(set_name, prop)
         mod.build(kit)
         obj = join_all(prop)
@@ -355,7 +466,7 @@ def main():
         log(f"{prop}: {tris} tris, {size}px, {report[prop]['kb']} KB, {dims} m, {time.time() - t0:.1f}s")
         if prev_dir:
             os.makedirs(prev_dir, exist_ok=True)
-            preview(obj, os.path.join(prev_dir, prop + ".png"))
+            (toon_preview if toon else preview)(obj, os.path.join(prev_dir, prop + ".png"))
     print("REPORT " + json.dumps(report), flush=True)
 
 

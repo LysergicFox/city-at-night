@@ -238,8 +238,16 @@ def fungus(name, color, dark=None, light=None, rough=0.55, bands=0.0, band_count
     mat, g = kit._new(name)
     dark = dark or color
     light = light or color
-    n = g.noise(9.0, detail=5, rough=0.6)
-    base = g.ramp(n, [(0.25, dark), (0.55, color), (0.85, light)])
+    if kit.ANIME:
+        # Flatter: softer mottling, fewer specks, colours lifted a little.
+        color, dark, light = (kit.tone(c, "organic") for c in (color, dark, light))
+        dark = kit.darken(color, 0.45, dark)
+        speckle *= 0.4
+        n = g.noise(5.0, detail=2, rough=0.45)
+        base = g.ramp(n, [(0.35, dark), (0.55, color), (0.75, light)])
+    else:
+        n = g.noise(9.0, detail=5, rough=0.6)
+        base = g.ramp(n, [(0.25, dark), (0.55, color), (0.85, light)])
     if speckle:
         sp = g.math("GREATER_THAN", g.noise(70.0, detail=2), 0.68)
         base = g.mix(g.math("MULTIPLY", sp, speckle), base, dark)
@@ -291,7 +299,7 @@ def mycelium(name, color="#f4f0e6", glow=None, strength=0.0):
     blotchy; optional faint glow (the portal's threads)."""
     mat, g = kit._new(name)
     n = g.noise(30.0, detail=8, rough=0.75)
-    base = g.mix(g.math("MULTIPLY", n, 0.35), color, "#c9bfa6")
+    base = g.mix(g.math("MULTIPLY", n, 0.12 if kit.ANIME else 0.35), color, "#c9bfa6")
     base = kit._grime(g, base, 0.05, 0.3, "#8a7a5a")
     if glow:
         g.finish(base, 0.95, 0.0, emit=g.mix(n, "#000000", glow), emit_strength=strength)
@@ -306,7 +314,8 @@ def substrate(name, color="#8a6a44", flecks="#5a4028", myc=0.0):
     (white mycelium patches spreading through it)."""
     mat, g = kit._new(name)
     f = g.noise(90.0, detail=2)
-    base = g.mix(g.math("GREATER_THAN", f, 0.6), color, flecks)
+    color, flecks = kit.tone(color, "wood"), kit.tone(flecks, "wood")
+    base = g.mix(g.math("MULTIPLY", g.math("GREATER_THAN", f, 0.6), 0.5 if kit.ANIME else 1.0), color, flecks)
     if myc:
         m = g.noise(5.0, detail=6, rough=0.7)
         m = g.math("GREATER_THAN", g.math("ADD", m, myc - 0.5), 0.5)

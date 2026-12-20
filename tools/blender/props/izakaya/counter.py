@@ -1,6 +1,6 @@
 """One 1.6 m module of the izakaya counter, near future but loved: a warm
-wood slab (the cosy part) on a dark steel body with cyan light channels,
-an angled order tablet at each seat, a steel foot rail with hazard-taped
+wood slab (the cosy part) on a slate steel body with cyan light channels,
+an angled order tablet at each seat, a steel foot rail with candy-striped
 brackets, pink neon under the lip, a cable tray, and a couple of stickers.
 Modules repeat along X; the customer side faces -Y."""
 
@@ -30,7 +30,7 @@ def tablet_image():
 
 def hazard_image():
     u = ui.UI("counter_hazard", 256, 64)
-    u.stripes(0, 0, 256, 64, "#ffc21a", "#141210", width=22)
+    u.stripes(0, 0, 256, 64, "#fff0e2", "#ff8ac0", width=22)
     return u.render()
 
 
@@ -89,7 +89,7 @@ def build(k):
     k.box_minmax("neon", (-hw, -0.4, 0.968), (hw, -0.385, 0.978), pink, bev=0)
     k.box_minmax("neon_channel", (-hw, -0.405, 0.976), (hw, -0.375, 0.982), black, bev=0)
 
-    # Steel foot rail on three hazard-taped brackets.
+    # Steel foot rail on three candy-taped brackets.
     y_rail = -0.47
     k.poly_tube("rail", [(-hw, y_rail, 0.22), (hw, y_rail, 0.22)], 0.02, rail)
     for x in (-hw + 0.2, 0.0, hw - 0.2):

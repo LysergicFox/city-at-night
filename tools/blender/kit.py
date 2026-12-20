@@ -10,16 +10,39 @@ few textures, and exports one web-ready .glb to public/models/<set>/.
 Units are metres; +Z is up in Blender (+Y in three.js after export); the
 prop stands on z = 0, centred on x and y, facing -Y (towards the camera
 in three.js, +Z).
+
+Style: the site renders in an illustrated/anime look (cel shading, ink
+outlines; docs/DESIGN.md §12a), so by default the materials bake clean,
+flat, saturated colour: prop colours go through tone() (gunmetal becomes
+deep warm slate, greys slate, whites warm cream, darks lifted; violet is
+left to the sky and the neon), baked occlusion is
+a faint hint, and edge wear becomes a soft drawn highlight. Set
+PROP_STYLE=gritty to build the older lived-in look (rust, chips, scuffs).
 """
 
 from __future__ import annotations
 
+import colorsys
 import math
+import os
 import random
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+STYLE = os.environ.get("PROP_STYLE", "anime")
+# "inked" is the anime palette plus hand-drawn ink baked into the albedo
+# (comic/Borderlands technique: edge lines, crease lines, light hatching in
+# recesses, a few inked scuff strokes) and chunkier, unsoftened forms.
+ANIME = STYLE in ("anime", "inked")
+INKED = STYLE == "inked"
+INK = "#1a1016"
+# Ink line width scales with how far away a set is seen (build.py sets it).
+INK_SCALE = 1.0
+# Wider bevels read softer under cel shading; same segment count, so the
+# triangle count doesn't change.
+BEVEL_SCALE = 1.6 if STYLE == "anime" else 1.0
 
 # ------------------------------------------------------------------ scene
 
@@ -80,7 +103,7 @@ def box(name, size, location=(0, 0, 0), mat=None, rotation=(0, 0, 0), bev=0.006,
     bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
     obj = _mesh_obj(name, bm, mat, location, rotation)
     if bev:
-        bevel(obj, min(bev, min(size) * 0.45), segs)
+        bevel(obj, min(bev * BEVEL_SCALE, min(size) * 0.45), segs)
     return obj
 
 
@@ -100,7 +123,7 @@ def cyl(name, radius, depth, location=(0, 0, 0), mat=None, rotation=(0, 0, 0), v
     for p in obj.data.polygons:
         p.use_smooth = True
     if bev:
-        bevel(obj, min(bev, depth * 0.3, radius * 0.3), 2)
+        bevel(obj, min(bev * BEVEL_SCALE, depth * 0.3, radius * 0.3), 2)
     return obj
 
 
@@ -329,17 +352,17 @@ class _G:
         self.link(tc.outputs["Object"], mp.inputs["Vector"])
         return mp.outputs["Vector"]
 
-    def ao(self, distance=0.12):
+    def ao(self, distance=0.12, samples=16):
         nd = self.n.new("ShaderNodeAmbientOcclusion")
-        nd.samples = 16
+        nd.samples = samples
         nd.only_local = True
         nd.inputs["Distance"].default_value = distance
         return nd.outputs["AO"]
 
-    def edges(self, radius=0.006, gain=6.0):
+    def edges(self, radius=0.006, gain=6.0, samples=8):
         """0 on flat areas, toward 1 on convex edges (Cycles bevel trick)."""
         bv = self.n.new("ShaderNodeBevel")
-        bv.samples = 8
+        bv.samples = samples
         bv.inputs["Radius"].default_value = radius
         geo = self.n.new("ShaderNodeNewGeometry")
         dot = self.n.new("ShaderNodeVectorMath")
@@ -393,8 +416,115 @@ def _new(name):
     return mat, _G(mat)
 
 
+def tone(c, kind="paint"):
+    """Map a prop colour onto the anime palette (no-op in the gritty style).
+    Near-blacks and gunmetal become a deep warm slate, mid greys slate,
+    light greys warm cream (neutral silver for metal), so the render's
+    violet stays in the sky and neon; saturated colours get a little
+    more saturation, and every dark is lifted so the cel shading has a
+    readable flat colour to work with. `kind`: paint, metal, dark (tyres,
+    rubber: kept darker), wood, organic (mushrooms: lift only)."""
+    if not ANIME or not isinstance(c, str):
+        return c
+    h = c.lstrip("#")
+    r, gr, b = (int(h[i : i + 2], 16) / 255 for i in (0, 2, 4))
+    hue, s, v = colorsys.rgb_to_hsv(r, gr, b)
+    if kind == "organic":
+        s, v = min(1.0, s * 1.08), 0.08 + v * 0.94
+    elif kind == "dark":
+        hue, s, v = 0.62, 0.1, 0.13 + v * 0.65
+    elif s < 0.1 or v < 0.1 or (s < 0.4 and v < 0.3):
+        if v < 0.3:
+            hue, s, v = 0.06, 0.12, 0.27 + v * 0.55
+        elif v < 0.72:
+            hue, s, v = 0.6, 0.1, min(1.0, v * 1.0 + 0.08)
+        elif kind == "metal":
+            hue, s, v = 0.6, 0.04, min(1.0, v * 1.02 + 0.03)
+        else:
+            hue, s, v = 0.09, max(s, 0.07), min(1.0, v * 1.02 + 0.02)
+    else:
+        if kind == "wood":
+            # Honey-warm: nudge toward orange, brighten the dark browns.
+            hue = hue + (0.07 - hue) * 0.25 if hue < 0.16 else hue
+            s, v = min(1.0, s * 1.05), 0.1 + v * 0.95
+        else:
+            s, v = min(1.0, s * 1.1), min(1.0, 0.08 + v * 0.98)
+    r, gr, b = colorsys.hsv_to_rgb(hue % 1.0, s, v)
+    return "#%02x%02x%02x" % tuple(round(x * 255) for x in (r, gr, b))
+
+
+def lighten(c, amt=0.2):
+    """Mix a hex colour toward white (anime edge highlights)."""
+    h = c.lstrip("#")
+    rgb = [int(h[i : i + 2], 16) for i in (0, 2, 4)]
+    return "#%02x%02x%02x" % tuple(round(x + (255 - x) * amt) for x in rgb)
+
+
+def darken(c, amt=0.2, toward="#2a2428"):
+    h, t = c.lstrip("#"), toward.lstrip("#")
+    a = [int(h[i : i + 2], 16) for i in (0, 2, 4)]
+    b = [int(t[i : i + 2], 16) for i in (0, 2, 4)]
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * amt) for x, y in zip(a, b))
+
+
+def _soft(g, base, color, wear=0.35, edge=0.3):
+    """Anime finish: a soft lighter rim on convex edges (like a drawn
+    highlight), and a couple of very faint, large wear patches."""
+    if edge:
+        base = g.mix(g.math("MULTIPLY", g.edges(0.008, 4.0), edge), base, lighten(color, 0.35))
+    if wear:
+        st = g.noise(2.2, detail=1.5, rough=0.4)
+        st = g.math("MULTIPLY", g.math("SUBTRACT", st, 0.55, clamp=True), 0.6 * wear, clamp=True)
+        base = g.mix(st, base, darken(color, 0.35, "#5a4e4a"))
+    if INKED:
+        base = _ink(g, base, wear)
+    return _grime(g, base, 0.06, 0.5)
+
+
+def _ink(g, base, wear=0.35):
+    """Hand-drawn ink baked into the colour: dark lines along edges and
+    creases, sparse diagonal hatching in recessed areas, and (if worn) a
+    few short scuff strokes. Kept light: the renderer adds its own outlines
+    and shadow hatching."""
+    s = INK_SCALE
+    # Edge lines: where the surface turns within the line width. More
+    # samples and hard thresholds keep them crisp rather than smudgy.
+    line = g.math("GREATER_THAN", g.edges(0.012 * s, 8.0, samples=24), 0.35)
+    # Crease and seam lines: very short-range occlusion, so they hug the
+    # seam instead of spreading into a soft halo.
+    crease = g.math("LESS_THAN", g.ao(0.012 * s, samples=64), 0.45)
+    ink = g.math("MAXIMUM", line, crease)
+    # Hatching: thin diagonal strokes, only where occluded, broken up.
+    tc = g.n.new("ShaderNodeTexCoord")
+    sep = g.n.new("ShaderNodeSeparateXYZ")
+    g.link(tc.outputs["Object"], sep.inputs[0])
+    diag = g.math("ADD", g.math("ADD", sep.outputs["X"], sep.outputs["Y"]), sep.outputs["Z"])
+    stripes = g.math("GREATER_THAN", g.math("SINE", g.math("MULTIPLY", diag, 2 * math.pi / (0.022 * s))), 0.6)
+    shade = g.math("GREATER_THAN", g.math("SUBTRACT", 1.0, g.ao(min(0.2 * s, 0.15), samples=32)), 0.2)
+    # ...and on undersides, which the night lighting always leaves in shadow.
+    geo = g.n.new("ShaderNodeNewGeometry")
+    nz = g.n.new("ShaderNodeSeparateXYZ")
+    g.link(geo.outputs["Normal"], nz.inputs[0])
+    shade = g.math("MAXIMUM", shade, g.math("LESS_THAN", nz.outputs["Z"], -0.3))
+    broken = g.math("GREATER_THAN", g.noise(3.0 / s, detail=1.0), 0.4)
+    hatch = g.math("MULTIPLY", g.math("MULTIPLY", stripes, shade), broken)
+    ink = g.math("MAXIMUM", ink, g.math("MULTIPLY", hatch, 0.55))
+    if wear > 0.15:
+        vo = g.n.new("ShaderNodeTexVoronoi")
+        vo.feature = "DISTANCE_TO_EDGE"
+        vo.inputs["Scale"].default_value = 5.0 / s
+        g.link(g.coords((1, 6, 1)), vo.inputs["Vector"])
+        sc = g.math("LESS_THAN", vo.outputs["Distance"], 0.018)
+        sc = g.math("MULTIPLY", sc, g.math("GREATER_THAN", g.noise(2.0 / s, detail=1.0), 0.6))
+        ink = g.math("MAXIMUM", ink, g.math("MULTIPLY", sc, 0.6))
+    return g.mix(g.math("MULTIPLY", ink, 0.95), base, INK)
+
+
 def _grime(g, base, ao_dist=0.12, amount=0.55, dirt="#1a1410"):
-    """Darken crevices toward a dirt colour."""
+    """Darken crevices toward a dirt colour. In the anime style only a faint
+    warm-slate contact shadow is left: the cel shading does the rest."""
+    if ANIME:
+        amount, dirt, ao_dist = amount * 0.18, "#2a2428", min(ao_dist, 0.06)
     ao = g.ao(ao_dist)
     occl = g.math("SUBTRACT", 1.0, ao)
     occl = g.math("MULTIPLY", occl, amount, clamp=True)
@@ -405,13 +535,23 @@ def wood(name, light="#8a5a34", dark="#4a2a14", grain=14.0, along="X", worn="#c8
     """Boards with long grain streaks along `along`, plank-to-plank tone
     changes, darker crevices and lighter worn edges."""
     mat, g = _new(name)
+    if ANIME:
+        light, dark = tone(light, "wood"), tone(dark, "wood")
+        across = grain * 2.6
+        sc = {"X": (0.7, across, across), "Y": (across, 0.7, across), "Z": (across, across, 0.7)}[along]
+        # A few soft painted grain bands, two close tones, no fine noise.
+        streak = g.noise(1.0, detail=1.5, rough=0.4, coord=g.coords(sc), distortion=0.5)
+        base = g.ramp(streak, [(0.44, darken(light, 0.3, dark)), (0.56, light)])
+        base = _soft(g, base, light, wear * 0.25, edge=0.2 + wear * 0.3)
+        g.finish(base, max(rough - varnish, 0.05), 0.0)
+        return mat
     across = grain * 2.6
     sc = {"X": (0.7, across, across), "Y": (across, 0.7, across), "Z": (across, across, 0.7)}[along]
     streak = g.noise(1.0, detail=8, rough=0.62, coord=g.coords(sc), distortion=0.9)
     fine = g.noise(3.0, detail=4, rough=0.5, coord=g.coords(tuple(v * 3 for v in sc)))
-    tone = g.noise(2.2, detail=2, rough=0.4)
+    patch = g.noise(2.2, detail=2, rough=0.4)
     f = g.math("ADD", g.math("MULTIPLY", streak, 0.7), g.math("MULTIPLY", fine, 0.15))
-    f = g.math("ADD", f, g.math("MULTIPLY", tone, 0.3))
+    f = g.math("ADD", f, g.math("MULTIPLY", patch, 0.3))
     base = g.ramp(f, [(0.38, dark), (0.66, light)])
     edge = g.edges(0.008, 5.0)
     base = g.mix(g.math("MULTIPLY", edge, wear), base, worn)
@@ -426,6 +566,10 @@ def wood(name, light="#8a5a34", dark="#4a2a14", grain=14.0, along="X", worn="#c8
 def paint(name, color, under="#7c7f86", rough=0.45, wear=0.6, metal_under=True, chips=0.35, dirt=0.55):
     """Painted metal/wood: chipped on edges to `under`, grimy in corners."""
     mat, g = _new(name)
+    if ANIME:
+        c = tone(color)
+        g.finish(_soft(g, c, c, wear * 0.3, edge=0.3), rough, 0.0)
+        return mat
     edge = g.edges(0.007, 6.0)
     n = g.noise(38.0, detail=8, rough=0.7)
     chip = g.math("MULTIPLY", edge, g.math("ADD", n, chips))
@@ -444,6 +588,10 @@ def paint(name, color, under="#7c7f86", rough=0.45, wear=0.6, metal_under=True, 
 
 def plastic(name, color, rough=0.5, dirt=0.4, scuff=0.25):
     mat, g = _new(name)
+    if ANIME:
+        c = tone(color)
+        g.finish(_soft(g, c, c, dirt * 0.25, edge=0.18 + scuff * 0.4), rough, 0.0)
+        return mat
     n = g.noise(25.0, detail=6)
     base = g.mix(g.math("MULTIPLY", g.edges(0.006, 4), scuff), color, "#e8e4dc")
     base = _grime(g, base, 0.1, dirt)
@@ -455,6 +603,10 @@ def plastic(name, color, rough=0.5, dirt=0.4, scuff=0.25):
 def vinyl(name, color, rough=0.32):
     """Glossy upholstery with slight wrinkle darkening."""
     mat, g = _new(name)
+    if ANIME:
+        c = tone(color)
+        g.finish(_soft(g, c, c, 0.1, edge=0.25), rough, 0.0)
+        return mat
     n = g.noise(9.0, detail=3, rough=0.4, distortion=0.6)
     base = g.mix(g.math("MULTIPLY", n, 0.25), color, "#000000")
     base = _grime(g, base, 0.06, 0.5)
@@ -466,6 +618,10 @@ def vinyl(name, color, rough=0.32):
 def metal(name, color="#c8ccd2", rough=0.18, dirt=0.35, smudge=0.15):
     """Bare metal: chrome, steel, brass, copper."""
     mat, g = _new(name)
+    if ANIME:
+        c = tone(color, "metal")
+        g.finish(_soft(g, c, c, dirt * 0.15, edge=0.35), rough, 1.0)
+        return mat
     n = g.noise(14.0, detail=5)
     base = _grime(g, color, 0.08, dirt, "#2a241c")
     r = g.math("ADD", rough, g.math("MULTIPLY", n, smudge))
@@ -476,6 +632,10 @@ def metal(name, color="#c8ccd2", rough=0.18, dirt=0.35, smudge=0.15):
 def glass(name, color="#1a2a22", rough=0.06):
     """Opaque stylised glass: dark, glossy, faint grime."""
     mat, g = _new(name)
+    if ANIME:
+        c = tone(color)
+        g.finish(_soft(g, c, c, 0.0, edge=0.3), rough, 0.0)
+        return mat
     base = _grime(g, color, 0.05, 0.3)
     g.finish(base, rough, 0.0)
     return mat
@@ -483,6 +643,10 @@ def glass(name, color="#1a2a22", rough=0.06):
 
 def rubber(name, color="#151416", rough=0.8):
     mat, g = _new(name)
+    if ANIME:
+        c = tone(color, "dark")
+        g.finish(_soft(g, c, c, 0.0, edge=0.15), rough, 0.0)
+        return mat
     base = _grime(g, color, 0.05, 0.2)
     g.finish(base, rough, 0.0)
     return mat
@@ -490,6 +654,12 @@ def rubber(name, color="#151416", rough=0.8):
 
 def paper(name, color="#efe4cc", ink=None, rough=0.9, age=0.35):
     mat, g = _new(name)
+    if ANIME:
+        c = tone(color)
+        n = g.noise(3.0, detail=1.5)
+        base = g.mix(g.math("MULTIPLY", n, age * 0.3), c, darken(c, 0.4, "#d8b088"))
+        g.finish(_grime(g, base, 0.05, 0.3), rough, 0.0)
+        return mat
     n = g.noise(6.0, detail=5)
     base = g.mix(g.math("MULTIPLY", n, age), color, "#b89a6a")
     base = _grime(g, base, 0.05, 0.3)
@@ -500,6 +670,7 @@ def paper(name, color="#efe4cc", ink=None, rough=0.9, age=0.35):
 def flat(name, color, rough=0.5, metal_=0.0):
     """Plain colour (labels, buttons, small parts)."""
     mat, g = _new(name)
+    color = tone(color)
     g.finish(color, rough, metal_)
     return mat
 
@@ -552,7 +723,7 @@ def taper_box(name, front, back, depth, location=(0, 0, 0), mat=None, bev=0.01, 
         v.co.y *= depth
     obj = _mesh_obj(name, bm, mat, location)
     if bev:
-        bevel(obj, bev, segs)
+        bevel(obj, bev * BEVEL_SCALE, segs)
     return obj
 
 
@@ -575,7 +746,7 @@ def prism(name, profile, width, location=(0, 0, 0), mat=None, bev=0.01, segs=3):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     obj = _mesh_obj(name, bm, mat, location)
     if bev:
-        bevel(obj, bev, segs)
+        bevel(obj, bev * BEVEL_SCALE, segs)
     return obj
 
 
@@ -640,7 +811,9 @@ def decal(name, image, rough=0.55):
 def lived_in(g, base, wear=0.35, stains="#2a2018", rust="#6a3a1c"):
     """Cosy, lived-in wear: soft stains, faint drips under edges, light scuffs.
     `wear` 0..1; 0.35 is the house default (grungy but loved, not derelict).
-    Returns (colour, scuff mask)."""
+    Returns (colour, scuff mask). Not used in the anime style."""
+    if ANIME:
+        return base, 0.0
     # Soft stains: large, low-contrast patches.
     st = g.noise(3.0, detail=6, rough=0.6)
     st = g.math("MULTIPLY", g.math("SUBTRACT", st, 0.55, clamp=True), 2.2 * wear, clamp=True)
@@ -666,6 +839,10 @@ def shell(name, color, rough=0.42, wear=0.35, under="#8a8c92", metallic_under=Tr
     """Painted metal or moulded plastic casing with cosy wear: chipped edges,
     soft stains, faint drips, light scuffs, darker crevices."""
     mat, g = _new(name)
+    if ANIME:
+        c = tone(color)
+        g.finish(_soft(g, c, c, wear * 0.3, edge=0.3), max(rough - clear, 0.05), 0.0)
+        return mat
     edge = g.edges(0.007, 6.0)
     n = g.noise(38.0, detail=8, rough=0.7)
     chip = g.math("MULTIPLY", edge, g.math("ADD", n, 0.3))
