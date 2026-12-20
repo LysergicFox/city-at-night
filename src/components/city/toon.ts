@@ -42,8 +42,9 @@ const BAND = /* glsl */ `
   // lights were set for that, and the bands would otherwise brighten it ~2.5×.
   #define TOON_ENERGY 0.5
   // No black surfaces in a painted background: the darkest albedo is a deep
-  // violet (linear; about sRGB #2c2242), so shadowed walls still read.
-  #define TOON_FLOOR vec3( 0.025, 0.016, 0.055 )
+  // neutral slate (linear; about sRGB #3a3640), so shadowed walls still read
+  // without a purple cast: violet belongs to the sky and the neon.
+  #define TOON_FLOOR vec3( 0.042, 0.038, 0.046 )
   // Comic hatching: stroke spacing in buffer pixels (so finer on high-DPI
   // screens), the irradiance below which strokes start, how dark a stroke is,
   // and the distance range over which hatching fades out.

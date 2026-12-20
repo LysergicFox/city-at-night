@@ -196,7 +196,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 `;
 
 class InkEffect extends Effect {
-  constructor({ ink = '#140a22', thickness = 1.5, strength = 0.95, fade = [16, 50] as [number, number] } = {}) {
+  constructor({ ink = '#1a1016', thickness = 1.5, strength = 0.95, fade = [16, 50] as [number, number] } = {}) {
     super('InkEffect', inkFragment, {
       attributes: EffectAttribute.DEPTH,
       uniforms: new Map<string, THREE.Uniform>([
@@ -232,7 +232,7 @@ uniform float exposure;
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   vec3 c = inputColor.rgb * exposure;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  // Gradient map: shadows go violet, mids magenta, highlights peach.
+  // Gradient map: shadows go slate, mids soft amber, highlights peach.
   float t = clamp(l / (l + 0.6), 0.0, 1.0);
   vec3 ramp = t < 0.5 ? mix(low, mid, t * 2.0) : mix(mid, high, t * 2.0 - 1.0);
   c = mix(c, ramp * (l + 0.03) * 1.6, amount);
@@ -244,8 +244,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 
 class AnimeGradeEffect extends Effect {
   constructor({
-    low = '#2a1a6e',
-    mid = '#d0408f',
+    low = '#262a3c',
+    mid = '#c0927a',
     high = '#ffe0b8',
     amount = 0.12,
     saturation = 1.3,
@@ -265,7 +265,7 @@ class AnimeGradeEffect extends Effect {
 }
 
 /**
- * The anime look's grade: an exposure lift, a light violet → magenta → peach
+ * The anime look's grade: an exposure lift, a light slate → amber → peach
  * gradient map and extra saturation. Place it before ToneMapping (neutral,
  * which keeps colours bright where AgX greys them).
  */

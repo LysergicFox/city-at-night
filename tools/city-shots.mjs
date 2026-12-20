@@ -25,6 +25,7 @@ export const VIEWS = [
   { key: 'overview', path: '/' },
   { key: 'street', path: '/resume' },
   { key: 'market', path: '/districts/market' },
+  { key: 'izakaya-door', path: '/interests/japanese' },
   { key: 'izakaya', path: '/interests/japanese', scroll: 0.2 },
   { key: 'loft', path: '/interests/japanese', scroll: 1 },
   { key: 'kinoko', path: '/interests/mushrooms' },
